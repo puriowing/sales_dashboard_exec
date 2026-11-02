@@ -4134,8 +4134,22 @@
         function MkReportCard({ r, months, monthLabel, showAll }) {
             const S0 = r.summary && typeof r.summary === 'object' ? r.summary : null, fresh = RPT.fresh(r.date), found = !!(r.found || (Array.isArray(r.items) && r.items.length > 0));
             const S = S0 ? { headline: String(S0.headline || ''), points: Array.isArray(S0.points) ? S0.points.filter(p => p && typeof p === 'object') : [], decisions: Array.isArray(S0.decisions) ? S0.decisions.map(String) : [] } : null;
-            const pts = S ? S.points.filter(p => showAll || (Array.isArray(p.months) && p.months.some(m => months.includes(Number(m))))) : [];
-            const noMonth = S ? S.points.filter(p => !Array.isArray(p.months) || !p.months.length).length : 0;
+            const hasM = (p) => Array.isArray(p.months) && p.months.length > 0;
+            const pts = S ? S.points.filter(p => showAll || (hasM(p) && p.months.some(m => months.includes(Number(m))))) : [];
+            const noMonthPts = S && !showAll ? S.points.filter(p => !hasM(p)) : [];
+            const otherN = S ? S.points.length - pts.length - noMonthPts.length : 0;
+            const item = (p, i) => { const t = RPT_TONE[p.tone] || RPT_TONE['フラット']; return (
+                <li key={i} className={`border-l-4 ${t.bar} pl-3`}>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className={`text-xs font-bold px-1.5 py-0.5 rounded ${t.cls}`}>{p.tone}</span>
+                        <b className="text-base text-gray-800">{p.title}</b>
+                        {p.amount && <span className="text-sm font-bold text-gray-700 bg-gray-50 border border-gray-200 rounded px-1.5">{p.amount}</span>}
+                        {p.isNew && <span className="text-[10px] font-bold text-blue-700">今週の更新</span>}
+                        {hasM(p) && <span className="text-[11px] text-gray-400">{p.months.map(m => m + '月').join('・')}</span>}
+                    </div>
+                    <p className="text-base text-gray-600 leading-relaxed mt-0.5">{p.text}</p>
+                </li>
+            ); };
             return (
                 <div className="bg-white rounded-2xl border border-gray-200 p-5 flex flex-col">
                     <div className="flex items-start justify-between gap-3">
@@ -4145,22 +4159,14 @@
                     {!found ? <p className="mt-3 text-sm text-gray-400 flex-1">報告が見つかりません</p> : S ? (
                         <div className="mt-3 flex-1">
                             <p className="text-lg font-bold text-gray-800 leading-snug">{S.headline}</p>
-                            {pts.length === 0 ? <p className="mt-3 text-sm text-gray-400">{showAll ? '売上に関する今週の動きはありません' : `${monthLabel}の売上に関する報告はありません`}{!showAll && S.points.length > 0 ? `（ほかの月の話題が${S.points.length}件）` : ''}</p> : (
-                                <ul className="mt-3 space-y-2.5">
-                                    {pts.map((p, i) => { const t = RPT_TONE[p.tone] || RPT_TONE['フラット']; return (
-                                        <li key={i} className={`border-l-4 ${t.bar} pl-3`}>
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <span className={`text-xs font-bold px-1.5 py-0.5 rounded ${t.cls}`}>{p.tone}</span>
-                                                <b className="text-base text-gray-800">{p.title}</b>
-                                                {p.amount && <span className="text-sm font-bold text-gray-700 bg-gray-50 border border-gray-200 rounded px-1.5">{p.amount}</span>}
-                                                {p.isNew && <span className="text-[10px] font-bold text-blue-700">今週の更新</span>}
-                                                {Array.isArray(p.months) && p.months.length > 0 && <span className="text-[11px] text-gray-400">{p.months.map(m => m + '月').join('・')}</span>}
-                                            </div>
-                                            <p className="text-base text-gray-600 leading-relaxed mt-0.5">{p.text}</p>
-                                        </li>
-                                    ); })}
-                                </ul>
-                            )}
+                            {pts.length === 0 && noMonthPts.length === 0 ? <p className="mt-3 text-sm text-gray-400">{showAll ? '売上に関する今週の動きはありません' : `${monthLabel}の売上に関する報告はありません`}{otherN > 0 ? `（ほかの月の話題が${otherN}件）` : ''}</p> : (<>
+                                {pts.length > 0 && <ul className="mt-3 space-y-2.5">{pts.map(item)}</ul>}
+                                {noMonthPts.length > 0 && <>
+                                    <div className="mt-4 text-xs font-bold text-gray-400">計上月の記載がない話題</div>
+                                    <ul className="mt-1.5 space-y-2.5">{noMonthPts.map(item)}</ul>
+                                </>}
+                                {!showAll && otherN > 0 && <p className="mt-3 text-xs text-gray-400">ほかの月の話題が{otherN}件あります（「すべての月」で表示）</p>}
+                            </>)}
                             {S.decisions.length > 0 && (
                                 <div className="mt-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
                                     <div className="text-sm font-bold text-amber-800">売上に関する経営陣への相談・判断のお願い</div>
