@@ -3873,6 +3873,8 @@
             const curIdx = MK.curIdx(currentPeriod);
             const baseD = MK.baseDate(baseDays), baseT = baseD.getTime(), baseL = MK.md(baseD);
             const [allCases, setAllCases] = useState(false);
+            const [unit, setUnit] = useState('case');
+            const [sortKey, setSortKey] = useState('profit');
             const W = useMemo(() => {
                 const all = projectList || [];
                 const fresh = all.filter(p => MK.isFresh(p, baseT));
@@ -3900,10 +3902,9 @@
                 top3.length > 0 && <span>大きかったのは {top3.map((w, i) => <React.Fragment key={w.key}>{i > 0 && '、'}「{w.name}」<b>{MK.manS(w.profit)}</b></React.Fragment>)} です。</span>,
                 W.minus.length > 0 && <span className="text-lg text-gray-700">粗利がマイナスの案件が {W.minus.length}件（計 {MK.manS(MK.sum(W.minus.map(p => p.profit)))}）登録されています。</span>
             ];
-            const top10 = W.works.slice(0, 10);
-            const sets = useMemo(() => [{ label: '', data: top10.map(w => w.profit), color: top10.map(w => MK.DIV_COLOR[w.div]) }], [W]);
             const wkChart = useMemo(() => ({ labels: W.weeks.map(w => w.label), datasets: [{ type: 'bar', label: '1週間に積み上がった粗利', data: W.weeks.map(w => w.v), backgroundColor: W.weeks.map((w, i) => i === W.weeks.length - 1 ? '#f97316' : '#fdba74'), borderRadius: 4, datalabels: { ...MK_DL, display: true, anchor: 'end', align: 'end', formatter: v => MK.man(v) } }] }), [W]);
-            const shownCases = allCases ? W.cases : W.cases.slice(0, 15);
+            const list = (unit === 'work' ? W.works : W.cases).slice().sort((a, b) => (b[sortKey] || 0) - (a[sortKey] || 0));
+            const shown = allCases ? list : list.slice(0, 15);
             return (
                 <div className="space-y-6">
                     <MkHead id="mk_week" view={view} setView={setView} right={<MkBaseSelect baseDays={baseDays} setBaseDays={setBaseDays} />} />
@@ -3914,22 +3915,23 @@
                         <MkBig label="計上される時期" value={MK.manS(W.toNow)} sub={<>当月までの計上分<br />来月以降の計上分 {MK.manS(W.later)}</>} />
                     </div>
 
-                    <MkSection title="どの作品が積み上げたか" lead={`${baseL}より後に登録された案件を作品ごとにまとめています（色は事業部）。`}
-                        right={W.divs.length > 0 && <div className="flex flex-wrap gap-2">{W.divs.map(x => <span key={x.div} className="text-sm font-bold px-3 py-1.5 rounded-full text-white" style={{ background: MK.DIV_COLOR[x.div] }}>{x.div === 'その他' ? '事業部なし' : x.div} {MK.manS(x.v)}</span>)}</div>}>
-                        {W.fresh.length === 0 ? <MkEmpty>{baseL}より後に登録された案件はありません</MkEmpty> : view === 'chart' ? <>
-                            <MkHBars labels={top10.map(w => w.name)} sets={sets} />
-                            {W.works.length > 10 && <p className="text-sm text-gray-500 mt-2">ほか {W.works.length - 10}作品（計 {MK.manS(MK.sum(W.works.slice(10).map(w => w.profit)))}）。すべて見るには「表」に切り替えてください。</p>}
-                        </> : (
-                            <MkTable head={['作品', '事業部', 'クライアント', '主な案件', '件数', '積み上がった粗利']} align={['l', 'l', 'l', 'l', 'r', 'r']}
-                                rows={W.works.map(w => ({ cells: [<b>{w.name}</b>, w.div === 'その他' ? '事業部なし' : w.div, w.client, <span className="text-gray-500">{MK.short(w.top.title, 22)}</span>, w.count + '件', <b className={w.profit >= 0 ? '' : 'text-red-600'}>{MK.manS(w.profit)}</b>] }))} />
-                        )}
-                    </MkSection>
-
-                    <MkSection title="影響の大きかった案件" lead={`${baseL}より後に登録された案件を、粗利の大きい順（マイナスも含む）に並べています。`}>
-                        {W.cases.length === 0 ? <MkEmpty>該当する案件はありません</MkEmpty> : <>
-                            <MkTable head={['作品', '案件名', 'クライアント', '事業部', '計上月', '登録日', '売上', '粗利']} align={['l', 'l', 'l', 'l', 'l', 'l', 'r', 'r']}
-                                rows={shownCases.map(p => ({ cls: (p.profit || 0) < 0 ? 'bg-red-50/50' : '', cells: [<b>{MK.short(MK.workName(p, worksMaster), 20)}</b>, MK.short(p.title, 24), p.client || '—', MK.divOf(p) === 'その他' ? '事業部なし' : MK.divOf(p), String(p.date || '').substring(0, 7), String(p.regDate || '').substring(5, 10), MK.man(p.sales), <b className={(p.profit || 0) < 0 ? 'text-red-600' : 'text-orange-600'}>{MK.man(p.profit)}</b>] }))} />
-                            {W.cases.length > 15 && <div className="mt-4 text-center"><button onClick={() => setAllCases(!allCases)} className="px-5 py-2.5 rounded-xl border border-gray-300 bg-white text-base font-bold text-gray-700 hover:bg-gray-50">{allCases ? '上位15件に戻す' : `すべて表示（${W.cases.length}件）`}</button></div>}
+                    <MkSection title={unit === 'work' ? '影響の大きかった作品' : '影響の大きかった案件'} lead={`${baseL}より後に登録された案件を、${unit === 'work' ? '作品ごとにまとめて' : '1件ずつ'}${sortKey === 'profit' ? '粗利' : '売上'}の大きい順に並べています。`}
+                        right={<div className="flex flex-col items-end gap-2">
+                            {W.divs.length > 0 && <div className="flex flex-wrap gap-2">{W.divs.map(x => <span key={x.div} className="text-sm font-bold px-3 py-1.5 rounded-full text-white" style={{ background: MK.DIV_COLOR[x.div] }}>{x.div === 'その他' ? '事業部なし' : x.div} {MK.manS(x.v)}</span>)}</div>}
+                            <div className="flex flex-wrap items-center gap-2">
+                                <ToggleButton options={[{ value: 'case', label: `案件（${W.cases.length}）` }, { value: 'work', label: `作品（${W.works.length}）` }]} value={unit} onChange={setUnit} />
+                                <ToggleButton options={[{ value: 'profit', label: '粗利の順' }, { value: 'sales', label: '売上の順' }]} value={sortKey} onChange={setSortKey} />
+                            </div>
+                        </div>}>
+                        {list.length === 0 ? <MkEmpty>{baseL}より後に登録された案件はありません</MkEmpty> : <>
+                            {unit === 'work' ? (
+                                <MkTable head={['作品', '事業部', 'クライアント', '主な案件', '件数', '売上', '粗利', '粗利率']} align={['l', 'l', 'l', 'l', 'r', 'r', 'r', 'r']}
+                                    rows={shown.map(w => ({ cls: w.profit < 0 ? 'bg-red-50/50' : '', cells: [<b>{MK.short(w.name, 20)}</b>, w.div === 'その他' ? '事業部なし' : w.div, w.client, <span className="text-gray-500">{MK.short(w.top.title, 22)}</span>, w.count + '件', sortKey === 'sales' ? <b>{MK.man(w.sales)}</b> : MK.man(w.sales), <b className={w.profit < 0 ? 'text-red-600' : sortKey === 'profit' ? 'text-orange-600' : ''}>{MK.man(w.profit)}</b>, MK.pct(w.profit, w.sales)] }))} />
+                            ) : (
+                                <MkTable head={['作品', '案件名', 'クライアント', '事業部', '計上月', '登録日', '売上', '粗利', '粗利率']} align={['l', 'l', 'l', 'l', 'l', 'l', 'r', 'r', 'r']}
+                                    rows={shown.map(p => ({ cls: (p.profit || 0) < 0 ? 'bg-red-50/50' : '', cells: [<b>{MK.short(MK.workName(p, worksMaster), 20)}</b>, MK.short(p.title, 24), p.client || '—', MK.divOf(p) === 'その他' ? '事業部なし' : MK.divOf(p), String(p.date || '').substring(0, 7), String(p.regDate || '').substring(5, 10), sortKey === 'sales' ? <b>{MK.man(p.sales)}</b> : MK.man(p.sales), <b className={(p.profit || 0) < 0 ? 'text-red-600' : sortKey === 'profit' ? 'text-orange-600' : ''}>{MK.man(p.profit)}</b>, MK.pct(p.profit, p.sales)] }))} />
+                            )}
+                            {list.length > 15 && <div className="mt-4 text-center"><button onClick={() => setAllCases(!allCases)} className="px-5 py-2.5 rounded-xl border border-gray-300 bg-white text-base font-bold text-gray-700 hover:bg-gray-50">{allCases ? '上位15件に戻す' : `すべて表示（${list.length}件）`}</button></div>}
                         </>}
                     </MkSection>
 
