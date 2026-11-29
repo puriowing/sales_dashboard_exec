@@ -3926,10 +3926,10 @@
                         {list.length === 0 ? <MkEmpty>{baseL}より後に登録された案件はありません</MkEmpty> : <>
                             {unit === 'work' ? (
                                 <MkTable head={['作品', '事業部', 'クライアント', '主な案件', '件数', '売上', '粗利', '粗利率']} align={['l', 'l', 'l', 'l', 'r', 'r', 'r', 'r']}
-                                    rows={shown.map(w => ({ cls: w.profit < 0 ? 'bg-red-50/50' : '', cells: [<b>{MK.short(w.name, 20)}</b>, w.div === 'その他' ? '事業部なし' : w.div, w.client, <span className="text-gray-500">{MK.short(w.top.title, 22)}</span>, w.count + '件', sortKey === 'sales' ? <b>{MK.man(w.sales)}</b> : MK.man(w.sales), <b className={w.profit < 0 ? 'text-red-600' : sortKey === 'profit' ? 'text-orange-600' : ''}>{MK.man(w.profit)}</b>, MK.pct(w.profit, w.sales)] }))} />
+                                    rows={shown.map(w => ({ cls: w.profit < 0 ? 'bg-red-50/50' : '', cells: [<b>{MK.short(w.name, 20)}</b>, w.div === 'その他' ? '事業部なし' : w.div, w.client, <span className="text-gray-500">{MK.short(MK.stripWork(w.top.title, w.name), 22)}</span>, w.count + '件', sortKey === 'sales' ? <b>{MK.man(w.sales)}</b> : MK.man(w.sales), <b className={w.profit < 0 ? 'text-red-600' : sortKey === 'profit' ? 'text-orange-600' : ''}>{MK.man(w.profit)}</b>, MK.pct(w.profit, w.sales)] }))} />
                             ) : (
                                 <MkTable head={['作品', '案件名', 'クライアント', '事業部', '計上月', '登録日', '売上', '粗利', '粗利率']} align={['l', 'l', 'l', 'l', 'l', 'l', 'r', 'r', 'r']}
-                                    rows={shown.map(p => ({ cls: (p.profit || 0) < 0 ? 'bg-red-50/50' : '', cells: [<b>{MK.short(MK.workName(p, worksMaster), 20)}</b>, MK.short(p.title, 24), p.client || '—', MK.divOf(p) === 'その他' ? '事業部なし' : MK.divOf(p), String(p.date || '').substring(0, 7), String(p.regDate || '').substring(5, 10), sortKey === 'sales' ? <b>{MK.man(p.sales)}</b> : MK.man(p.sales), <b className={(p.profit || 0) < 0 ? 'text-red-600' : sortKey === 'profit' ? 'text-orange-600' : ''}>{MK.man(p.profit)}</b>, MK.pct(p.profit, p.sales)] }))} />
+                                    rows={shown.map(p => ({ cls: (p.profit || 0) < 0 ? 'bg-red-50/50' : '', cells: [<b>{MK.short(MK.workName(p, worksMaster), 20)}</b>, MK.short(MK.stripWork(p.title, MK.workName(p, worksMaster)), 24), p.client || '—', MK.divOf(p) === 'その他' ? '事業部なし' : MK.divOf(p), String(p.date || '').substring(0, 7), String(p.regDate || '').substring(5, 10), sortKey === 'sales' ? <b>{MK.man(p.sales)}</b> : MK.man(p.sales), <b className={(p.profit || 0) < 0 ? 'text-red-600' : sortKey === 'profit' ? 'text-orange-600' : ''}>{MK.man(p.profit)}</b>, MK.pct(p.profit, p.sales)] }))} />
                             )}
                             {list.length > 15 && <div className="mt-4 text-center"><button onClick={() => setAllCases(!allCases)} className="px-5 py-2.5 rounded-xl border border-gray-300 bg-white text-base font-bold text-gray-700 hover:bg-gray-50">{allCases ? '上位15件に戻す' : `すべて表示（${list.length}件）`}</button></div>}
                         </>}
@@ -4254,6 +4254,15 @@
             const works = R.works.filter(o => Utils.parseDate(o.when).getTime() < end);
             const all = works.concat(R.rec).sort((a, b) => b.exp - a.exp);
             return { works, rec: R.rec, all, exp: MK.sum(all.map(o => o.exp)) };
+        };
+        // 案件名から作品名（と囲みの括弧・区切り記号）を取り除く。何も残らなければ元のまま
+        MK.stripWork = (title, name) => {
+            const t = String(title || ''), n = String(name || '').trim();
+            if (!n || n === t) return t;
+            const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const re = new RegExp('[『「【\\[（(]?\\s*' + esc(n.normalize('NFKC')) + '\\s*[』」】\\]）)]?', 'gi');
+            const r = t.normalize('NFKC').replace(re, '\u0000').replace(/[\s_\-－／\/・:：|｜]*\u0000[\s_\-－／\/・:：|｜]*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+            return r || t;
         };
         MK.OPP = { plan: { l: 'DB見込あり', c: '#0EA5E9', cls: 'bg-sky-50 text-sky-700' }, client: { l: '得意先の作品', c: '#6366F1', cls: 'bg-indigo-50 text-indigo-700' }, monthly: { l: '毎月の定期案件', c: '#10B981', cls: 'bg-emerald-50 text-emerald-700' } };
 
