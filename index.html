@@ -3755,15 +3755,16 @@
                 const week = MK.sum(fresh.map(p => p.profit));
                 const weekWorks = MK.group(fresh, worksMaster).sort((a, b) => b.profit - a.profit);
                 const weekDiv = MK.DIVS.concat(['その他']).map(d => ({ div: d, v: MK.sum(fresh.filter(p => MK.divOf(p) === d).map(p => p.profit)) })).filter(x => x.v);
+                const lyList = (lastYearProjectList || []).filter(inM);
+                const lyOf = (d) => MK.sum(lyList.filter(p => MK.divOf(p) === d).map(p => p.profit));
                 const divRows = MK.DIVS.map((d, i) => {
                     const dm = (divisionMonthlyData && divisionMonthlyData['div' + (i + 1)]) || {};
                     const a = k(dm.profit), b = k(dm.budgetProfit);
                     const tops = MK.group(cur.filter(p => MK.divOf(p) === d), worksMaster).sort((x, y) => y.profit - x.profit).slice(0, 2);
-                    return { div: d + '事業部', act: a, bud: b, diff: a - b, tops };
+                    return { div: d + '事業部', act: a, bud: b, diff: a - b, ly: lyOf(d), tops };
                 });
                 const oa = act - MK.sum(divRows.map(r => r.act)), ob = bud - MK.sum(divRows.map(r => r.bud));
-                if (Math.abs(oa) >= 10000 || Math.abs(ob) >= 10000) divRows.push({ div: '事業部なし', act: oa, bud: ob, diff: oa - ob, tops: MK.group(cur.filter(p => MK.divOf(p) === 'その他'), worksMaster).sort((x, y) => y.profit - x.profit).slice(0, 2) });
-                const lyList = (lastYearProjectList || []).filter(inM);
+                if (Math.abs(oa) >= 10000 || Math.abs(ob) >= 10000) divRows.push({ div: '事業部なし', act: oa, bud: ob, diff: oa - ob, ly: lyOf('その他'), tops: MK.group(cur.filter(p => MK.divOf(p) === 'その他'), worksMaster).sort((x, y) => y.profit - x.profit).slice(0, 2) });
                 const cm = {};
                 const add = (p, f) => { const kk = MK.cname(p.client); const o = cm[kk] || (cm[kk] = { name: p.client || '不明', cur: 0, ly: 0 }); o[f] += p.profit || 0; };
                 cur.forEach(p => add(p, 'cur')); lyList.forEach(p => add(p, 'ly'));
@@ -3796,13 +3797,13 @@
                 <span>販管費は <b>{MK.man(xA)}</b>{!xClosed && '（未締めのため予算）'}{xL != null && <>、昨期より <b className={cl(xA <= xL)}>{MK.manS(xA - xL)}</b></>}。営業利益は <b>{MK.man(op.a)}</b>{op.ly != null && <>で、昨期の同じ月（{MK.man(op.ly)}）より <b className={cl(op.a >= op.ly)}>{MK.man(Math.abs(op.a - op.ly))}{op.a >= op.ly ? '多い' : '少ない'}</b></>}です。</span>,
                 M.bud > 0 && <span className="text-lg text-gray-700">予算比：粗利 {MK.pct(M.act, M.bud)}（{MK.manS(M.act - M.bud)}）{op.b ? <>・営業利益 {MK.manS(op.a - op.b)}</> : ''}</span>,
                 (M.ups[0] || M.downs[0]) && <span className="text-lg text-gray-700">昨期との差：{M.ups[0] && <>「{M.ups[0].name}」が {MK.manS(M.ups[0].diff)}</>}{M.ups[0] && M.downs[0] && '、'}{M.downs[0] && <>「{M.downs[0].name}」が {MK.manS(M.downs[0].diff)}</>}</span>,
-                (upDiv || downDiv) && <span className="text-lg text-gray-700">予算との差：{upDiv && <>{upDiv.div}が {MK.manS(upDiv.diff)} で押し上げ</>}{upDiv && downDiv && '、'}{downDiv && <>{downDiv.div}が {MK.manS(downDiv.diff)} で押し下げ</>}</span>
+                M.divRows.length > 0 && <span className="text-lg text-gray-700">事業部別：{M.divRows.filter(r => r.div !== '事業部なし').map((r, i) => <React.Fragment key={r.div}>{i > 0 && '、'}{r.div.replace('事業部', '')} {MK.man(r.act)}（予算比 {MK.pct(r.act, r.bud)}・昨期比 {MK.pct(r.act, r.ly)}）</React.Fragment>)}</span>
             ];
 
             const top8 = M.weekWorks.slice(0, 8);
             const weekSets = useMemo(() => [{ label: '', data: top8.map(w => w.profit), color: top8.map(w => MK.DIV_COLOR[w.div]) }], [M]);
             const yoyRows = useMemo(() => M.ups.concat(M.downs.slice().reverse()).map(o => ({ label: o.name, value: o.diff })), [M]);
-            const divDiffRows = useMemo(() => M.divRows.map(r => ({ label: r.div, value: r.diff })), [M]);
+            const divSets = useMemo(() => [{ label: '粗利', data: M.divRows.map(r => r.act), color: '#f97316' }, { label: '予算', data: M.divRows.map(r => r.bud), color: '#cbd5e1' }, { label: '昨期', data: M.divRows.map(r => r.ly), color: '#c4b5fd' }], [M]);
 
             const trend = useMemo(() => {
                 const A = MK.kArr(monthlyData.actualProfit), B = MK.kArr(monthlyData.budgetProfit), L = MK.kArr(monthlyData.lastYearProfit);
@@ -3826,22 +3827,22 @@
 
                     <MkPLCards rows={PLR} label={label} />
 
-                    <ErrorBoundary label="事業部長の報告"><MkReports reports={reports} status={reportStatus} month={month} scope={scope} /></ErrorBoundary>
+                    <MkSection title={`事業部ごとの粗利（${label}）`} lead="事業部ごとの粗利を、予算・昨期の同じ月と比べています。">
+                        {view === 'chart' && <MkPairBars labels={M.divRows.map(r => r.div)} sets={divSets} />}
+                        <div className={view === 'chart' ? 'mt-4' : ''}>
+                            <MkTable head={['事業部', '粗利', '予算', '予算比', '予算との差', '昨期', '昨期比', '昨期との差', '粗利の大きい作品']} align={['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'l']}
+                                rows={M.divRows.concat([{ div: '合計', act: M.act, bud: M.bud, ly: M.ly, tops: [], total: true }]).map(r => { const okB = r.act >= r.bud, okL = r.act >= r.ly; return { cls: r.total ? 'bg-sky-50/60 font-bold border-t-2 border-gray-300' : '', cells: [<b>{r.div}</b>, <b>{MK.man(r.act)}</b>, MK.man(r.bud), <b className={r.bud > 0 ? (okB ? 'text-sky-600' : 'text-red-600') : 'text-gray-400'}>{MK.pct(r.act, r.bud)}</b>, <span className={okB ? 'text-sky-600' : 'text-red-600'}>{MK.manS(r.act - r.bud)}</span>, MK.man(r.ly), <b className={r.ly > 0 ? (okL ? 'text-sky-600' : 'text-red-600') : 'text-gray-400'}>{MK.pct(r.act, r.ly)}</b>, <span className={okL ? 'text-sky-600' : 'text-red-600'}>{MK.manS(r.act - r.ly)}</span>, <span className="text-gray-600 text-sm">{r.tops.map(t => `${MK.short(t.name, 12)}（${MK.man(t.profit)}）`).join('、') || (r.total ? '' : '—')}</span>] }; })} />
+                        </div>
+                        <p className="text-sm text-gray-500 mt-3">昨期は、昨期の売上シートの案件を事業部ごとに足したものです。31期の組織改定で担当が移った案件は、昨期の事業部のまま数えています。</p>
+                    </MkSection>
 
-                    <MkSection title="なぜ？ その1：昨期との差はどこから来ているか" lead="クライアントごとに昨期の同じ月と比べ、増えた上位5社・減った上位5社を出しています。">
+                    <MkSection title="昨期との差はどこから来ているか（クライアント別）" lead="クライアントごとに昨期の同じ月と比べ、増えた上位5社・減った上位5社を出しています。">
                         {M.ly <= 0 ? <MkEmpty>昨年の実績が読み込まれていません</MkEmpty> : view === 'chart' ? <MkDiffChart rows={yoyRows} /> : (
                             <MkTable head={['クライアント', '今期', '昨期', '差']} align={['l', 'r', 'r', 'r']}
                                 rows={M.ups.concat(M.downs).map(o => ({ cells: [<b>{o.name}</b>, MK.man(o.cur), MK.man(o.ly), <b className={o.diff >= 0 ? 'text-sky-600' : 'text-red-600'}>{MK.manS(o.diff)}</b>] }))} />
                         )}
                     </MkSection>
 
-                    <MkSection title="なぜ？ その2：予算との差はどこから来ているか" lead="事業部ごとの「粗利 − 予算」です。緑は予算を上回り、赤は下回っています。">
-                        {view === 'chart' ? <MkDiffChart rows={divDiffRows} /> : (
-                            <MkTable head={['事業部', '粗利', '予算', '差', '予算比', '粗利の大きい作品']} align={['l', 'r', 'r', 'r', 'r', 'l']}
-                                rows={M.divRows.map(r => ({ cells: [<b>{r.div}</b>, MK.man(r.act), MK.man(r.bud), <b className={r.diff >= 0 ? 'text-sky-600' : 'text-red-600'}>{MK.manS(r.diff)}</b>, MK.pct(r.act, r.bud), <span className="text-gray-600 text-sm">{r.tops.map(t => `${MK.short(t.name, 14)}（${MK.man(t.profit)}）`).join('、') || '—'}</span>] }))} />
-                        )}
-                        {view === 'chart' && <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">{M.divRows.filter(r => r.div !== '事業部なし').map(r => <div key={r.div} className="text-sm bg-gray-50 rounded-xl p-3"><div className="font-bold text-gray-700 mb-1">{r.div}の粗利の大きい作品</div>{r.tops.length ? r.tops.map(t => <div key={t.key} className="flex justify-between gap-2"><span className="truncate">{t.name}</span><span className="font-mono shrink-0">{MK.man(t.profit)}</span></div>) : <span className="text-gray-400">なし</span>}</div>)}</div>}
-                    </MkSection>
 
 
                     <MkMore title="月ごとの推移（予算・昨年と比べて）">
@@ -4704,14 +4705,6 @@
                             {!isLive && <button onClick={() => setSel(null)} className="px-4 py-2 rounded-lg bg-[#00ADE7] text-white text-sm font-bold">今週に戻る</button>}
                         </div>
                     </div>
-                    {isLive && reports && (() => { const done = RPT.DIVS.filter(d => { const r = reports.find(x => x.div === d); return r && RPT.fresh(r.date); }); return (
-                        <button onClick={() => onGo('mk_month')} className="w-full text-left rounded-xl bg-white card-shadow px-5 py-3 flex flex-wrap items-center gap-3 hover:bg-sky-50">
-                            <b className="text-base text-gray-700">事業部長の報告</b>
-                            <span className="text-base text-gray-600">{done.length}/{RPT.DIVS.length}部署がこの1週間に更新</span>
-                            <span className="flex flex-wrap gap-1.5">{RPT.DIVS.map(d => { const r = reports.find(x => x.div === d); return <span key={d} className={`text-xs font-bold px-2 py-0.5 rounded ${done.includes(d) ? 'bg-sky-100 text-sky-700' : 'bg-gray-100 text-gray-400'}`}>{RPT.short(d)}{r && r.date ? ` ${RPT.dateLabel(r.date)}` : ''}</span>; })}</span>
-                            <span className="ml-auto text-sm font-bold text-[#0093C4]">①で読む →</span>
-                        </button>
-                    ); })()}
                     {!isLive && <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-base text-amber-900">過去の週を表示しています。{S.src === 'rebuilt' ? 'この週は記録がないため、案件の登録日から当時の数字を再現しています（金額の修正・削除は反映されません）。' : ''}</div>}
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                         {cards.map(c => {
