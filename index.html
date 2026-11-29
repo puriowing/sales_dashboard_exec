@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>売上管理ダッシュボード v20【経営陣版】</title>
+    <title>売上管理ダッシュボード v21【経営陣版】</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js" crossorigin="anonymous"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
@@ -3469,13 +3469,15 @@
             );
         }
 
-        // --- 経営会議ビュー（毎週見る4ページ） ---
+        // --- 経営会議ビュー（毎週の報告順に①〜⑤） ---
         const MK = {
             PAGES: [
-                { id: 'mk_month', n: 1, label: '今月の粗利', q: '単月の粗利は予算・昨年と比べてどうか。先週から何が増えたか' },
-                { id: 'mk_outlook', n: 2, label: '年間の見通し', q: 'いまのペースで、粗利・販管費・営業利益が年間の予算に届くか' },
-                { id: 'mk_works', n: 3, label: '注目の作品・案件', q: '大きな粗利が出た作品・案件はどれか。まだ登録されていない有望な案件はないか' },
-                { id: 'mk_exp', n: 4, label: '販管費', q: '月々の販管費はどう推移しているか。予算を超えている科目はどこか' }
+                { id: 'mk_month', n: 1, label: '当月の損益', q: '当月の粗利・販管費・営業利益は、昨期の同じ月と比べてどうか' },
+                { id: 'mk_week', n: 2, label: '先週からの積み上がり', q: '先週から累計の粗利がいくら積み上がったか。どの作品・案件が効いたか' },
+                { id: 'mk_ytd', n: 3, label: '累計の実績', q: '期首からいままでの粗利・営業利益は、昨期の同じ時期と比べてどうか' },
+                { id: 'mk_outlook', n: 4, label: '今期の着地見込', q: 'このままのペースで、粗利・販管費・営業利益は今期いくらに着地するか' },
+                { id: 'mk_works', n: 5, label: '上積みが見込める作品・案件', q: '今期の粗利を上積みしてくれそうな作品・案件はどれか。boardにいくら登録済みか' },
+                { id: 'mk_exp', n: '＋', label: '販管費の内訳', q: '月々の販管費はどう推移しているか。予算を超えている科目はどこか', extra: true }
             ],
             DIVS: ['第1', '第2', '第3'],
             DIV_COLOR: { '第1': '#3b82f6', '第2': '#00ADE7', '第3': '#f59e0b', 'その他': '#94a3b8' },
@@ -3614,7 +3616,7 @@
         }
 
         function MkNext({ id, onGo }) {
-            const i = MK.PAGES.findIndex(p => p.id === id), next = MK.PAGES[i + 1];
+            const i = MK.PAGES.findIndex(p => p.id === id), next = MK.PAGES[i + 1] && !MK.PAGES[i + 1].extra ? MK.PAGES[i + 1] : null;
             const rel = (MK_RELATED[id] || []).map(k => navItems.find(n => n.id === k)).filter(Boolean);
             return (
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-20">
@@ -3641,6 +3643,28 @@
                     <div className="text-base font-bold text-gray-500">{label}</div>
                     <div className={`text-4xl font-extrabold mt-2 ${(MK.TONE[tone] || MK.TONE.gray).num}`}>{value}</div>
                     {sub && <div className="text-sm text-gray-500 mt-2 leading-relaxed">{sub}</div>}
+                </div>
+            );
+        }
+
+        function MkPLCards({ rows, label }) {
+            const c = (ok) => ok ? 'text-sky-700' : 'text-red-700';
+            return (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    {rows.map(r => {
+                        const okL = r.ly == null ? null : (r.lowGood ? r.a <= r.ly : r.a >= r.ly), okB = r.b ? (r.lowGood ? r.a <= r.b : r.a >= r.b) : null;
+                        return (
+                            <div key={r.k} className={`bg-white rounded-2xl card-shadow p-6 ${r.main ? 'ring-2 ring-blue-300' : ''}`}>
+                                <div className="flex items-center justify-between gap-2"><div className="text-lg font-bold text-gray-700">{r.k}<span className="text-sm font-normal text-gray-400 ml-2">{label}</span></div>{r.note && <span className="text-xs font-bold px-2 py-1 rounded bg-amber-100 text-amber-800 shrink-0">{r.note}</span>}</div>
+                                <div className={`text-4xl font-extrabold mt-2 ${r.a < 0 ? 'text-red-600' : 'text-gray-800'}`}>{MK.man(r.a)}</div>
+                                <div className="mt-3 grid grid-cols-[3.5rem_1fr] gap-y-1 text-base text-gray-600">
+                                    <span className="text-sm text-gray-400 pt-0.5">昨期</span>{r.ly == null ? <span className="text-sm text-gray-400">昨期のデータが未連携</span> : <span>{MK.man(r.ly)}　差 <b className={c(okL)}>{MK.manS(r.a - r.ly)}</b>{r.ly > 0 && <>（昨対 <b className={c(okL)}>{MK.pct(r.a, r.ly)}</b>）</>}</span>}
+                                    <span className="text-sm text-gray-400 pt-0.5">予算</span>{okB == null ? <span className="text-sm text-gray-400">—</span> : <span>{MK.man(r.b)}　差 <b className={c(okB)}>{MK.manS(r.a - r.b)}</b>{r.b > 0 && <span className="text-sm text-gray-400">（予算比 {MK.pct(r.a, r.b)}）</span>}</span>}
+                                </div>
+                                {r.extra && <div className="text-sm text-gray-500 mt-3">{r.extra}</div>}
+                            </div>
+                        );
+                    })}
                 </div>
             );
         }
@@ -3716,10 +3740,10 @@
         }
 
         // ① 今月の粗利
-        function MkMonthPage({ monthlyData, projectList, lastYearProjectList, divisionMonthlyData, worksMaster, currentPeriod, view, setView, baseDays, setBaseDays, onGo, reports, reportStatus }) {
+        function MkMonthPage({ monthlyData, projectList, lastYearProjectList, divisionMonthlyData, worksMaster, currentPeriod, execPL, execItems, execPrev, view, setView, baseDays, setBaseDays, onGo, reports, reportStatus }) {
             const curIdx = MK.curIdx(currentPeriod);
             const [month, setMonth] = useState(curIdx);
-            const [scope, setScope] = useState('month');
+            const scope = 'month';
             const baseD = MK.baseDate(baseDays), baseT = baseD.getTime(), baseL = MK.md(baseD);
             const M = useMemo(() => {
                 const months = scope === 'month' ? [month] : Array.from({ length: month + 1 }, (_, i) => i);
@@ -3753,17 +3777,26 @@
                 return { act, bud, ly, fresh, week, weekWorks, weekDiv, divRows, ups, downs, jobs };
             }, [monthlyData, projectList, lastYearProjectList, divisionMonthlyData, worksMaster, month, scope, baseT]);
 
-            const label = scope === 'month' || month === 0 ? `${MONTH_LABELS[month]}` : `3月〜${MONTH_LABELS[month]}の累計`;
-            const dB = M.act - M.bud, dL = M.act - M.ly;
-            const tone = MK.toneOfRatio(M.act, M.bud);
+            const label = MONTH_LABELS[month];
+            const E = useMemo(() => MK.expSeries(execPL, execItems, monthlyData), [execPL, execItems, monthlyData]);
+            const LE = useMemo(() => MK.lyExp(execPrev), [execPrev]);
+            const xClosed = month < E.closed, xA = xClosed ? E.A[month] : E.B[month], xL = LE ? LE[month] : null;
+            const PLR = [
+                { k: '粗利', a: M.act, b: M.bud, ly: M.ly > 0 ? M.ly : null },
+                { k: '販管費', a: xA, b: E.B[month], ly: xL, lowGood: true, note: xClosed ? null : '未締めのため予算を仮置き' },
+                { k: '営業利益', a: M.act - xA, b: M.bud - E.B[month], ly: xL != null ? M.ly - xL : null, main: true, note: xClosed ? null : '販管費は予算で計算' }
+            ];
+            const op = PLR[2], dL = M.act - M.ly;
+            const tone = op.ly != null ? (op.a >= op.ly ? 'good' : 'bad') : MK.toneOfRatio(M.act, M.ly);
             const divSorted = M.divRows.filter(r => r.bud > 0 || r.act).slice().sort((a, b) => b.diff - a.diff);
             const upDiv = divSorted.find(r => r.diff > 0), downDiv = divSorted.slice().reverse().find(r => r.diff < 0);
+            const cl = (ok) => ok ? 'text-sky-700' : 'text-red-700';
             const lines = [
-                <span>{label}の粗利は <b>{MK.man(M.act)}</b>。{M.bud > 0 && <>予算を <b className={dB >= 0 ? 'text-sky-700' : 'text-red-700'}>{MK.man(Math.abs(dB))}{dB >= 0 ? '上回って' : '下回って'}</b> います（予算比 {MK.pct(M.act, M.bud)}）。</>}</span>,
-                M.ly > 0 && <span>昨年の同じ時期より <b className={dL >= 0 ? 'text-sky-700' : 'text-red-700'}>{MK.man(Math.abs(dL))}{dL >= 0 ? '多く' : '少なく'}</b>、昨対は {MK.pct(M.act, M.ly)} です。</span>,
-                M.fresh.length === 0 ? <span>{baseL}より後に新しく登録された案件はありません。</span> : <span>{baseL}から <b>{M.week >= 0 ? '+' : ''}{MK.man(M.week)}</b> 増えました。{M.weekWorks[0] && <>いちばん大きいのは「{M.weekWorks[0].name}」（+{MK.man(M.weekWorks[0].profit)}）です。</>}</span>,
-                (upDiv || downDiv) && <span className="text-lg text-gray-700">予算との差：{upDiv && <>{upDiv.div}が {MK.manS(upDiv.diff)} で押し上げ</>}{upDiv && downDiv && '、'}{downDiv && <>{downDiv.div}が {MK.manS(downDiv.diff)} で押し下げ</>}ています。</span>,
-                (M.ups[0] || M.downs[0]) && <span className="text-lg text-gray-700">昨年との差：{M.ups[0] && <>「{M.ups[0].name}」が {MK.manS(M.ups[0].diff)}</>}{M.ups[0] && M.downs[0] && '、'}{M.downs[0] && <>「{M.downs[0].name}」が {MK.manS(M.downs[0].diff)}</>} と大きく動いています。</span>
+                <span>{label}の粗利は <b>{MK.man(M.act)}</b>。{M.ly > 0 ? <>昨期の同じ月（{MK.man(M.ly)}）より <b className={cl(dL >= 0)}>{MK.man(Math.abs(dL))}{dL >= 0 ? '多く' : '少なく'}</b>、昨対 {MK.pct(M.act, M.ly)} です。</> : '昨期の同じ月の数字がありません。'}</span>,
+                <span>販管費は <b>{MK.man(xA)}</b>{!xClosed && '（未締めのため予算）'}{xL != null && <>、昨期より <b className={cl(xA <= xL)}>{MK.manS(xA - xL)}</b></>}。営業利益は <b>{MK.man(op.a)}</b>{op.ly != null && <>で、昨期の同じ月（{MK.man(op.ly)}）より <b className={cl(op.a >= op.ly)}>{MK.man(Math.abs(op.a - op.ly))}{op.a >= op.ly ? '多い' : '少ない'}</b></>}です。</span>,
+                M.bud > 0 && <span className="text-lg text-gray-700">予算比：粗利 {MK.pct(M.act, M.bud)}（{MK.manS(M.act - M.bud)}）{op.b ? <>・営業利益 {MK.manS(op.a - op.b)}</> : ''}</span>,
+                (M.ups[0] || M.downs[0]) && <span className="text-lg text-gray-700">昨期との差：{M.ups[0] && <>「{M.ups[0].name}」が {MK.manS(M.ups[0].diff)}</>}{M.ups[0] && M.downs[0] && '、'}{M.downs[0] && <>「{M.downs[0].name}」が {MK.manS(M.downs[0].diff)}</>}</span>,
+                (upDiv || downDiv) && <span className="text-lg text-gray-700">予算との差：{upDiv && <>{upDiv.div}が {MK.manS(upDiv.diff)} で押し上げ</>}{upDiv && downDiv && '、'}{downDiv && <>{downDiv.div}が {MK.manS(downDiv.diff)} で押し下げ</>}</span>
             ];
 
             const top8 = M.weekWorks.slice(0, 8);
@@ -3782,32 +3815,24 @@
 
             return (
                 <div className="space-y-6">
-                    <MkHead id="mk_month" view={view} setView={setView} right={<MkBaseSelect baseDays={baseDays} setBaseDays={setBaseDays} />} />
+                    <MkHead id="mk_month" view={view} setView={setView} />
                     <div className="bg-white rounded-2xl card-shadow px-6 py-4 flex flex-col xl:flex-row xl:items-center gap-4">
                         <div className="flex flex-wrap gap-1.5">
                             {MONTH_LABELS.map((l, i) => <button key={i} onClick={() => setMonth(i)} className={`px-3 py-2 rounded-lg text-base font-bold border ${month === i ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-200 hover:bg-blue-50'}`}>{l}{i === curIdx && <span className={`ml-1 text-[10px] ${month === i ? 'text-blue-100' : 'text-blue-500'}`}>今月</span>}</button>)}
                         </div>
-                        <div className="xl:ml-auto"><ToggleButton options={[{ value: 'month', label: 'この月だけ' }, { value: 'ytd', label: '期首からの累計' }]} value={scope} onChange={setScope} /></div>
                     </div>
 
                     <MkVerdict tone={tone} lines={lines} />
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                        <MkBig label={`${label}の粗利`} value={MK.man(M.act)} sub={<>予算 {MK.man(M.bud)} ／ 昨年 {MK.man(M.ly)}</>} />
-                        <MkBig label="予算対比" value={MK.pct(M.act, M.bud)} tone={tone} sub={<>予算との差 <b>{MK.manS(dB)}</b></>} />
-                        <MkBig label="昨年対比" value={MK.pct(M.act, M.ly)} tone={MK.toneOfRatio(M.act, M.ly)} sub={<>昨年との差 <b>{MK.manS(dL)}</b></>} />
-                        <MkBig label={`${baseL}からの増加`} value={(M.week >= 0 ? '+' : '') + MK.man(M.week)} tone={M.week > 0 ? 'good' : 'gray'} sub={<>{M.fresh.length}件の案件が新たに登録されました</>} />
-                    </div>
+                    <MkPLCards rows={PLR} label={label} />
 
                     <ErrorBoundary label="事業部長の報告"><MkReports reports={reports} status={reportStatus} month={month} scope={scope} /></ErrorBoundary>
 
-                    <MkSection title="なぜ？ その1：先週から何が増えたか" lead={`${baseL}より後に登録された案件を、作品ごとにまとめています（色は事業部）。`}
-                        right={M.weekDiv.length > 0 && <div className="flex flex-wrap gap-2">{M.weekDiv.map(x => <span key={x.div} className="text-sm font-bold px-3 py-1.5 rounded-full text-white" style={{ background: MK.DIV_COLOR[x.div] }}>{x.div === 'その他' ? '事業部なし' : x.div} +{MK.man(x.v)}</span>)}</div>}>
-                        {M.fresh.length === 0 ? <MkEmpty>{baseL}より後に登録された案件はありません</MkEmpty> : view === 'chart' ? <MkHBars labels={top8.map(w => w.name)} sets={weekSets} /> : (
-                            <MkTable head={['作品', '事業部', 'クライアント', '主な案件', '件数', '粗利']} align={['l', 'l', 'l', 'l', 'r', 'r']}
-                                rows={M.weekWorks.map(w => ({ cells: [<span className="font-bold">{w.name}</span>, w.div, w.client, <span className="text-gray-500">{MK.short(w.top.title, 22)}</span>, w.count + '件', <b>{MK.man(w.profit)}</b>] }))} />
+                    <MkSection title="なぜ？ その1：昨期との差はどこから来ているか" lead="クライアントごとに昨期の同じ月と比べ、増えた上位5社・減った上位5社を出しています。">
+                        {M.ly <= 0 ? <MkEmpty>昨年の実績が読み込まれていません</MkEmpty> : view === 'chart' ? <MkDiffChart rows={yoyRows} /> : (
+                            <MkTable head={['クライアント', '今期', '昨期', '差']} align={['l', 'r', 'r', 'r']}
+                                rows={M.ups.concat(M.downs).map(o => ({ cells: [<b>{o.name}</b>, MK.man(o.cur), MK.man(o.ly), <b className={o.diff >= 0 ? 'text-sky-600' : 'text-red-600'}>{MK.manS(o.diff)}</b>] }))} />
                         )}
-                        {view === 'chart' && M.weekWorks.length > 8 && <p className="text-sm text-gray-500 mt-2">ほか {M.weekWorks.length - 8}作品（計 {MK.man(MK.sum(M.weekWorks.slice(8).map(w => w.profit)))}）。すべて見るには「表」に切り替えてください。</p>}
                     </MkSection>
 
                     <MkSection title="なぜ？ その2：予算との差はどこから来ているか" lead="事業部ごとの「粗利 − 予算」です。緑は予算を上回り、赤は下回っています。">
@@ -3818,12 +3843,6 @@
                         {view === 'chart' && <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">{M.divRows.filter(r => r.div !== '事業部なし').map(r => <div key={r.div} className="text-sm bg-gray-50 rounded-xl p-3"><div className="font-bold text-gray-700 mb-1">{r.div}の粗利の大きい作品</div>{r.tops.length ? r.tops.map(t => <div key={t.key} className="flex justify-between gap-2"><span className="truncate">{t.name}</span><span className="font-mono shrink-0">{MK.man(t.profit)}</span></div>) : <span className="text-gray-400">なし</span>}</div>)}</div>}
                     </MkSection>
 
-                    <MkSection title="なぜ？ その3：昨年との差はどこから来ているか" lead="クライアントごとに昨年の同じ時期と比べ、増えた上位5社・減った上位5社を出しています。">
-                        {M.ly <= 0 ? <MkEmpty>昨年の実績が読み込まれていません</MkEmpty> : view === 'chart' ? <MkDiffChart rows={yoyRows} /> : (
-                            <MkTable head={['クライアント', '今期', '昨年', '差']} align={['l', 'r', 'r', 'r']}
-                                rows={M.ups.concat(M.downs).map(o => ({ cells: [<b>{o.name}</b>, MK.man(o.cur), MK.man(o.ly), <b className={o.diff >= 0 ? 'text-sky-600' : 'text-red-600'}>{MK.manS(o.diff)}</b>] }))} />
-                        )}
-                    </MkSection>
 
                     <MkMore title="月ごとの推移（予算・昨年と比べて）">
                         {view === 'chart' ? <div className="h-80"><ChartComponent type="bar" data={trend.data} options={{ plugins: { legend: { labels: { font: { size: 13 } } } }, scales: { y: { ticks: mkTicksMan } } }} /></div> : (
@@ -3848,7 +3867,89 @@
         }
 
         // ② 年間の見通し
-        function MkOutlookPage({ monthlyData, divisionMonthlyData, execPL, execItems, execPrev, currentPeriod, view, setView, onGo }) {
+        // ② 先週からの積み上がり
+        function MkWeekPage({ projectList, monthlyData, worksMaster, snaps, currentPeriod, view, setView, baseDays, setBaseDays, onGo }) {
+            const curIdx = MK.curIdx(currentPeriod);
+            const baseD = MK.baseDate(baseDays), baseT = baseD.getTime(), baseL = MK.md(baseD);
+            const [allCases, setAllCases] = useState(false);
+            const W = useMemo(() => {
+                const all = projectList || [];
+                const fresh = all.filter(p => MK.isFresh(p, baseT));
+                const total = MK.sum(MK.kArr(monthlyData.actualProfit));
+                const week = MK.sum(fresh.map(p => p.profit));
+                const toNow = MK.sum(fresh.filter(p => Utils.getFiscalMonthIndex(p.date) <= curIdx).map(p => p.profit));
+                const works = MK.group(fresh, worksMaster).sort((a, b) => b.profit - a.profit);
+                const cases = fresh.slice().sort((a, b) => Math.abs(b.profit || 0) - Math.abs(a.profit || 0));
+                const divs = MK.DIVS.concat(['その他']).map(d => ({ div: d, v: MK.sum(fresh.filter(p => MK.divOf(p) === d).map(p => p.profit)) })).filter(x => x.v);
+                const minus = fresh.filter(p => (p.profit || 0) < 0);
+                const end = MK.day0(new Date()).getTime(), DAY = 86400000;
+                const weeks = Array.from({ length: 8 }, (_, k) => {
+                    const hi = end - k * 7 * DAY, lo = hi - 7 * DAY;
+                    return { label: `${MK.md(new Date(lo + DAY))}〜${MK.md(new Date(hi))}`, v: MK.sum(all.filter(p => { const t = MK.regTime(p); return t != null && t > lo && t <= hi; }).map(p => p.profit)) };
+                }).reverse();
+                return { fresh, total, week, toNow, later: week - toNow, works, cases, divs, minus, weeks };
+            }, [projectList, monthlyData, worksMaster, baseT, curIdx]);
+            const prevRec = (() => { const r = snaps && snaps[SNAP.ymd(SNAP.monday(baseD))]; return r && r.src === 'saved' && r.c ? r : null; })();
+            const before = W.total - W.week;
+            const top3 = W.works.filter(w => w.profit > 0).slice(0, 3);
+            const lines = [
+                W.fresh.length === 0 ? <span>{baseL}より後に新しく登録された案件はありません。今期の累計粗利は <b>{MK.man(W.total)}</b> のままです。</span>
+                    : <span>{baseL}から今日までに、今期の累計粗利は <b className={W.week >= 0 ? 'text-sky-700' : 'text-red-700'}>{MK.manS(W.week)}</b> 積み上がり、<b>{MK.man(W.total)}</b> になりました（{baseL}時点 {MK.man(before)}）。</span>,
+                W.fresh.length > 0 && <span>うち当月（{MONTH_LABELS[curIdx]}）までに計上される分が <b>{MK.manS(W.toNow)}</b>、来月以降に計上される分が <b>{MK.manS(W.later)}</b> です。</span>,
+                top3.length > 0 && <span>大きかったのは {top3.map((w, i) => <React.Fragment key={w.key}>{i > 0 && '、'}「{w.name}」<b>{MK.manS(w.profit)}</b></React.Fragment>)} です。</span>,
+                W.minus.length > 0 && <span className="text-lg text-gray-700">粗利がマイナスの案件が {W.minus.length}件（計 {MK.manS(MK.sum(W.minus.map(p => p.profit)))}）登録されています。</span>
+            ];
+            const top10 = W.works.slice(0, 10);
+            const sets = useMemo(() => [{ label: '', data: top10.map(w => w.profit), color: top10.map(w => MK.DIV_COLOR[w.div]) }], [W]);
+            const wkChart = useMemo(() => ({ labels: W.weeks.map(w => w.label), datasets: [{ type: 'bar', label: '1週間に積み上がった粗利', data: W.weeks.map(w => w.v), backgroundColor: W.weeks.map((w, i) => i === W.weeks.length - 1 ? '#f97316' : '#fdba74'), borderRadius: 4, datalabels: { ...MK_DL, display: true, anchor: 'end', align: 'end', formatter: v => MK.man(v) } }] }), [W]);
+            const shownCases = allCases ? W.cases : W.cases.slice(0, 15);
+            return (
+                <div className="space-y-6">
+                    <MkHead id="mk_week" view={view} setView={setView} right={<MkBaseSelect baseDays={baseDays} setBaseDays={setBaseDays} />} />
+                    <MkVerdict tone={W.week > 0 ? 'good' : 'gray'} lines={lines} />
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <MkBig label={`${baseL}からの積み上がり`} value={MK.manS(W.week)} tone={W.week > 0 ? 'good' : 'gray'} sub={<>{W.fresh.length}件の案件が新たに登録されました</>} />
+                        <MkBig label="今期の累計粗利（いま）" value={MK.man(W.total)} sub={<>{baseL}時点 {MK.man(before)}{prevRec && <><br />保存された記録（{prevRec.savedAt || prevRec.asOf}）との差 <b>{MK.manS(W.total - prevRec.c.p)}</b></>}</>} />
+                        <MkBig label="計上される時期" value={MK.manS(W.toNow)} sub={<>当月までの計上分<br />来月以降の計上分 {MK.manS(W.later)}</>} />
+                    </div>
+
+                    <MkSection title="どの作品が積み上げたか" lead={`${baseL}より後に登録された案件を作品ごとにまとめています（色は事業部）。`}
+                        right={W.divs.length > 0 && <div className="flex flex-wrap gap-2">{W.divs.map(x => <span key={x.div} className="text-sm font-bold px-3 py-1.5 rounded-full text-white" style={{ background: MK.DIV_COLOR[x.div] }}>{x.div === 'その他' ? '事業部なし' : x.div} {MK.manS(x.v)}</span>)}</div>}>
+                        {W.fresh.length === 0 ? <MkEmpty>{baseL}より後に登録された案件はありません</MkEmpty> : view === 'chart' ? <>
+                            <MkHBars labels={top10.map(w => w.name)} sets={sets} />
+                            {W.works.length > 10 && <p className="text-sm text-gray-500 mt-2">ほか {W.works.length - 10}作品（計 {MK.manS(MK.sum(W.works.slice(10).map(w => w.profit)))}）。すべて見るには「表」に切り替えてください。</p>}
+                        </> : (
+                            <MkTable head={['作品', '事業部', 'クライアント', '主な案件', '件数', '積み上がった粗利']} align={['l', 'l', 'l', 'l', 'r', 'r']}
+                                rows={W.works.map(w => ({ cells: [<b>{w.name}</b>, w.div === 'その他' ? '事業部なし' : w.div, w.client, <span className="text-gray-500">{MK.short(w.top.title, 22)}</span>, w.count + '件', <b className={w.profit >= 0 ? '' : 'text-red-600'}>{MK.manS(w.profit)}</b>] }))} />
+                        )}
+                    </MkSection>
+
+                    <MkSection title="影響の大きかった案件" lead={`${baseL}より後に登録された案件を、粗利の大きい順（マイナスも含む）に並べています。`}>
+                        {W.cases.length === 0 ? <MkEmpty>該当する案件はありません</MkEmpty> : <>
+                            <MkTable head={['作品', '案件名', 'クライアント', '事業部', '計上月', '登録日', '売上', '粗利']} align={['l', 'l', 'l', 'l', 'l', 'l', 'r', 'r']}
+                                rows={shownCases.map(p => ({ cls: (p.profit || 0) < 0 ? 'bg-red-50/50' : '', cells: [<b>{MK.short(MK.workName(p, worksMaster), 20)}</b>, MK.short(p.title, 24), p.client || '—', MK.divOf(p) === 'その他' ? '事業部なし' : MK.divOf(p), String(p.date || '').substring(0, 7), String(p.regDate || '').substring(5, 10), MK.man(p.sales), <b className={(p.profit || 0) < 0 ? 'text-red-600' : 'text-orange-600'}>{MK.man(p.profit)}</b>] }))} />
+                            {W.cases.length > 15 && <div className="mt-4 text-center"><button onClick={() => setAllCases(!allCases)} className="px-5 py-2.5 rounded-xl border border-gray-300 bg-white text-base font-bold text-gray-700 hover:bg-gray-50">{allCases ? '上位15件に戻す' : `すべて表示（${W.cases.length}件）`}</button></div>}
+                        </>}
+                    </MkSection>
+
+                    <MkSection title="週ごとの積み上がり（直近8週）" lead="1週間ごとに、新しく登録された案件の粗利の合計です。右端が直近の1週間です。">
+                        <div className="h-72"><ChartComponent type="bar" data={wkChart} options={{ layout: { padding: { top: 24 } }, plugins: { legend: { display: false } }, scales: { y: { ticks: mkTicksMan } } }} /></div>
+                    </MkSection>
+
+                    <MkMore title="積み上がりの計算方法">
+                        <ul className="text-base text-gray-600 list-disc ml-5 space-y-1">
+                            <li>「積み上がり」＝ 比べる時点より後に登録日がある案件の粗利の合計です。今期のどの月に計上される案件も含みます。</li>
+                            <li>登録済みの案件の金額の修正・削除は、登録日が変わらないため含まれません。保存された記録がある週は、その記録との差も表示します。</li>
+                        </ul>
+                    </MkMore>
+                    <MkNext id="mk_week" onGo={onGo} />
+                </div>
+            );
+        }
+
+        // ③ 累計の実績（part="ytd"）と ④ 今期の着地見込
+        function MkOutlookPage({ monthlyData, divisionMonthlyData, execPL, execItems, execPrev, currentPeriod, view, setView, onGo, part }) {
+            const isYtd = part === 'ytd', pid = isYtd ? 'mk_ytd' : 'mk_outlook';
             const curIdx = MK.curIdx(currentPeriod);
             const A = useMemo(() => MK.kArr(monthlyData.actualProfit), [monthlyData]);
             const B = useMemo(() => MK.kArr(monthlyData.budgetProfit), [monthlyData]);
@@ -3886,7 +3987,7 @@
             const worst = divs.filter(d => d.budgetFY > 0).slice().sort((a, b) => (a.landing - a.budgetFY) - (b.landing - b.budgetFY))[0];
 
             const lines = O.budgetFY <= 0 ? ['予算が読み込まれていないため、見通しを出せません。'] : curIdx === 0 ? ['期が始まったばかりのため、まだ見通しを出せません（締めた月が3か月以上で計算します）。'] : [
-                NOW.n > 0 && <span><b>いまの実績</b>（{NOW.label}の累計）：粗利 <b>{MK.man(NOW.rows[0].a)}</b>（予算比 {MK.pct(NOW.rows[0].a, NOW.rows[0].b)}）、販管費 <b>{MK.man(NOW.rows[1].a)}</b>（予算比 {MK.pct(NOW.rows[1].a, NOW.rows[1].b)}）、営業利益 <b className={NOW.rows[2].a >= NOW.rows[2].b ? 'text-sky-700' : 'text-red-700'}>{MK.man(NOW.rows[2].a)}</b>（予算に {MK.manS(NOW.rows[2].a - NOW.rows[2].b)}）。</span>,
+                false && NOW.n > 0 && <span><b>いまの実績</b>（{NOW.label}の累計）：粗利 <b>{MK.man(NOW.rows[0].a)}</b>（予算比 {MK.pct(NOW.rows[0].a, NOW.rows[0].b)}）、販管費 <b>{MK.man(NOW.rows[1].a)}</b>（予算比 {MK.pct(NOW.rows[1].a, NOW.rows[1].b)}）、営業利益 <b className={NOW.rows[2].a >= NOW.rows[2].b ? 'text-sky-700' : 'text-red-700'}>{MK.man(NOW.rows[2].a)}</b>（予算に {MK.manS(NOW.rows[2].a - NOW.rows[2].b)}）。</span>,
                 <span>このままのペースなら、年間の粗利は <b>約{MK.man(O.landing)}</b>（予算に <b className={gap >= 0 ? 'text-sky-700' : 'text-red-700'}>{MK.manS(gap)}</b>）、販管費は <b>約{MK.man(X.landing)}</b>（予算に <b className={xGap <= 0 ? 'text-sky-700' : 'text-red-700'}>{MK.manS(xGap)}</b>）。</span>,
                 X.budgetFY > 0 && <span>その結果、営業利益は <b>約{MK.man(PL.opLanding)}</b> で、予算 {MK.man(PL.opBudget)} に <b className={opGap >= 0 ? 'text-sky-700' : 'text-red-700'}>{MK.man(Math.abs(opGap))}{opGap >= 0 ? '届く' : '足りない'}</b> 見込みです。</span>,
                 lyFY > 0 && <span>昨年と比べると、粗利は <b className={O.landing >= lyFY ? 'text-sky-700' : 'text-red-700'}>{MK.manS(O.landing - lyFY)}</b>（昨対 {MK.pct(O.landing, lyFY)}）{lyOP != null && <>、販管費は <b className={X.landing <= lyX ? 'text-sky-700' : 'text-red-700'}>{MK.manS(X.landing - lyX)}</b>（昨対 {MK.pct(X.landing, lyX)}）、営業利益は <b className={PL.opLanding >= lyOP ? 'text-sky-700' : 'text-red-700'}>{MK.manS(PL.opLanding - lyOP)}</b>{lyOP > 0 && <>（昨対 {MK.pct(PL.opLanding, lyOP)}）</>}</>} の見込みです。</span>,
@@ -3895,6 +3996,17 @@
                 worst && worst.landing < worst.budgetFY && <span className="text-lg text-gray-700">いちばん予算に届きにくいのは{worst.div}（見込 {MK.manS(worst.landing - worst.budgetFY)}）です。</span>
             ];
 
+            const ytdLines = (() => {
+                if (NOW.n === 0) return ['締めた月がまだないため、累計の実績を出せません。'];
+                const [p, x, o] = NOW.rows, cl = (ok) => ok ? 'text-sky-700' : 'text-red-700';
+                const inc = MK.sum(A.slice(0, curIdx + 1)), incL = MK.sum(L.slice(0, curIdx + 1));
+                return [
+                    <span>{NOW.label}の累計で、粗利は <b>{MK.man(p.a)}</b>{p.ly != null && <>。昨期の同じ時期より <b className={cl(p.a >= p.ly)}>{MK.man(Math.abs(p.a - p.ly))}{p.a >= p.ly ? '多く' : '少なく'}</b>、昨対 {MK.pct(p.a, p.ly)}</>} です。</span>,
+                    <span>営業利益は <b>{MK.man(o.a)}</b>{o.ly != null && <>。昨期の同じ時期（{MK.man(o.ly)}）より <b className={cl(o.a >= o.ly)}>{MK.man(Math.abs(o.a - o.ly))}{o.a >= o.ly ? '多い' : '少ない'}</b></>} です。販管費は {MK.man(x.a)}{x.ly != null && <>（昨期より {MK.manS(x.a - x.ly)}）</>}。</span>,
+                    curIdx > NOW.n - 1 && <span className="text-lg text-gray-700">{MONTH_LABELS[curIdx]}までの登録分を含めると、粗利の累計は {MK.man(inc)}{incL > 0 && <>（昨期の同じ時期 {MK.man(incL)}、差 <b className={cl(inc >= incL)}>{MK.manS(inc - incL)}</b>）</>}です。</span>,
+                    <span className="text-lg text-gray-700">予算比：粗利 {MK.pct(p.a, p.b)}（{MK.manS(p.a - p.b)}）・営業利益 {MK.manS(o.a - o.b)}</span>
+                ];
+            })();
             const chart = useMemo(() => {
                 const cum = (arr) => { let s = 0; return arr.map(v => s += v); };
                 const cA = cum(A), cP = cum(O.proj), cB = cum(B), cL = cum(L);
@@ -3912,10 +4024,10 @@
                 let last = -1; EA.forEach((v, m) => { if (v) last = m; });
                 const PLd = MK.pl(MK.kArr(dm.profit), MK.kArr(dm.budgetProfit), curIdx, { A: EA, B: EB, Bfc: EB, closed: last + 1 });
                 const n = Math.min(curIdx, last + 1), pA = MK.kArr(dm.profit);
-                const ytdP = MK.sum(pA.slice(0, n)), ytdX = MK.sum(EA.slice(0, n));
+                const ytdP = MK.sum(pA.slice(0, n)), ytdX = MK.sum(EA.slice(0, n)), ytdPB = MK.sum(MK.kArr(dm.budgetProfit).slice(0, n)), ytdXB = MK.sum(EB.slice(0, n));
                 return { div: d + '事業部', hasExp: last >= 0 || MK.sum(EB) > 0, n,
-                    p: { land: PLd.P.landing, bud: PLd.P.budgetFY, prob: PLd.P.prob, ytd: ytdP },
-                    x: { land: PLd.X.landing, bud: PLd.X.budgetFY, prob: PLd.expProb, ytd: ytdX },
+                    p: { land: PLd.P.landing, bud: PLd.P.budgetFY, prob: PLd.P.prob, ytd: ytdP, ytdB: ytdPB },
+                    x: { land: PLd.X.landing, bud: PLd.X.budgetFY, prob: PLd.expProb, ytd: ytdX, ytdB: ytdXB },
                     o: { land: PLd.opLanding, bud: PLd.opBudget, prob: PLd.opProb, ytd: ytdP - ytdX } };
             }), [divisionMonthlyData, curIdx]);
             const DM = { p: { l: '粗利', low: false }, x: { l: '販管費', low: true }, o: { l: '営業利益', low: false } };
@@ -3934,9 +4046,10 @@
 
             return (
                 <div className="space-y-6">
-                    <MkHead id="mk_outlook" view={view} setView={setView} />
-                    <MkVerdict tone={PL.opProb != null ? OPI.tone : O.prob == null ? MK.toneOfRatio(O.landing, O.budgetFY) : P.tone} lines={lines} />
-                    <MkSection title={`いまの実績（${NOW.label || '—'}の累計）`} lead={`締めた月までの実績です。${E.closed < curIdx && NOW.n > 0 ? `販管費が${MONTH_LABELS[NOW.n - 1]}までしか締まっていないため、粗利もそろえて${MONTH_LABELS[NOW.n - 1]}までで比べています。` : ''}予算・昨年は同じ期間どうしで比べています。`}>
+                    <MkHead id={pid} view={view} setView={setView} />
+                    {isYtd ? <MkVerdict tone={NOW.n && NOW.rows[2].ly != null ? (NOW.rows[2].a >= NOW.rows[2].ly ? 'good' : 'bad') : 'gray'} lines={ytdLines} />
+                        : <MkVerdict tone={PL.opProb != null ? OPI.tone : O.prob == null ? MK.toneOfRatio(O.landing, O.budgetFY) : P.tone} lines={lines} />}
+                    {isYtd && <><MkSection title={`いまの実績（${NOW.label || '—'}の累計）`} lead={`締めた月までの実績です。${E.closed < curIdx && NOW.n > 0 ? `販管費が${MONTH_LABELS[NOW.n - 1]}までしか締まっていないため、粗利もそろえて${MONTH_LABELS[NOW.n - 1]}までで比べています。` : ''}予算・昨年は同じ期間どうしで比べています。`}>
                         {NOW.n === 0 ? <MkEmpty>締めた月がまだありません</MkEmpty> : view === 'table' ? (
                             <MkTable head={['', '累計の実績', '同じ期間の予算', '予算比', '予算との差', '昨年の同じ期間', '昨対', '昨年との差', '通期予算に対する進み具合']} align={['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r']}
                                 rows={NOW.rows.map(r => { const okB = r.lowGood ? r.a <= r.b : r.a >= r.b, okL = r.ly == null ? null : (r.lowGood ? r.a <= r.ly : r.a >= r.ly); return { cls: r.main ? 'bg-sky-50/50 font-bold' : '', cells: [<b>{r.k}</b>, <b>{MK.man(r.a)}</b>, MK.man(r.b), MK.pct(r.a, r.b), <span className={okB ? 'text-sky-600' : 'text-red-600'}>{MK.manS(r.a - r.b)}</span>, r.ly == null ? '—' : MK.man(r.ly), r.ly > 0 ? MK.pct(r.a, r.ly) : '—', r.ly == null ? '—' : <span className={okL ? 'text-sky-600' : 'text-red-600'}>{MK.manS(r.a - r.ly)}</span>, r.fy > 0 ? `${MK.pct(r.a, r.fy)}（予算どおりなら${MK.pct(r.b, r.fy)}）` : '—'] }; })} />
@@ -3969,7 +4082,20 @@
                         )}
                     </MkSection>
 
-                    <div className="flex items-center gap-3 text-gray-500"><div className="flex-1 h-px bg-gray-300"></div><span className="text-base font-bold">▼ このままのペースで進むと（年間の見通し）</span><div className="flex-1 h-px bg-gray-300"></div></div>
+
+                    <MkSection title="粗利の累計（昨期と比べて）" lead="オレンジが今期、紫が昨期、グレーの点線が予算の累計です。">
+                        <div className="h-80"><ChartComponent type="line" data={{ ...chart, datasets: chart.datasets.filter(d => !d.label.includes('ペース')) }} options={{ plugins: { legend: { labels: { font: { size: 13 } } } }, scales: { y: { ticks: mkTicksMan } } }} /></div>
+                    </MkSection>
+                    <MkSection title="営業利益の累計（昨期と比べて）" lead={`青が今期の実績（販管費を締めた${expClosedL || '—'}まで）、紫が昨期、グレーの点線が予算の累計です。`}>
+                        <div className="h-80"><ChartComponent type="line" data={{ ...opChart, datasets: opChart.datasets.filter(d => !d.label.includes('ペース') && d.type === 'line') }} options={{ plugins: { legend: { labels: { font: { size: 13 } } } }, scales: { y: { ticks: mkTicksMan } } }} /></div>
+                    </MkSection>
+                    <MkSection title={`事業部ごとの累計（${NOW.label || '—'}）`} lead="事業部ごとの粗利・販管費・営業利益の累計と予算の比較です。">
+                        <MkTable head={['事業部', '粗利', '予算比', '販管費', '予算との差', '営業利益', '予算との差']} align={['l', 'r', 'r', 'r', 'r', 'r', 'r']}
+                            rows={divPL.map(d => { const ob = d.p.ytdB - d.x.ytdB, oa = d.p.ytd - d.x.ytd; return { cells: [<b>{d.div}</b>, MK.man(d.p.ytd), MK.pct(d.p.ytd, d.p.ytdB), d.hasExp ? MK.man(d.x.ytd) : '—', d.hasExp ? <span className={d.x.ytd <= d.x.ytdB ? 'text-sky-600' : 'text-red-600'}>{MK.manS(d.x.ytd - d.x.ytdB)}</span> : '—', d.hasExp ? <b>{MK.man(oa)}</b> : '—', d.hasExp ? <b className={oa >= ob ? 'text-sky-600' : 'text-red-600'}>{MK.manS(oa - ob)}</b> : '—'] }; })} />
+                    </MkSection>
+                    </>}
+
+                    {!isYtd && <>
 
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                         {[
@@ -4043,7 +4169,8 @@
                             <li>あくまで過去のペースからの目安です。大型案件の受注や失注、臨時の支出の予定は入っていません。作品ごとの積み上げで見る場合は「詳しく見る → 見込」をご覧ください。</li>
                         </ul>
                     </MkMore>
-                    <MkNext id="mk_outlook" onGo={onGo} />
+                    </>}
+                    <MkNext id={pid} onGo={onGo} />
                 </div>
             );
         }
@@ -4090,10 +4217,10 @@
                 if (plan > 0 && plan - reg >= minProfit) { exp = plan - reg; kind = 'plan'; basis = reg > 0 ? `案件管理DBの見込 ${MK.man(plan)} のうち未登録分（登録済み ${MK.man(reg)}）` : `案件管理DBの見込 ${MK.man(plan)}（案件は未登録）`; }
                 else if (!registered && hist.length >= 2) { exp = med(hist); kind = 'client'; basis = `この配給会社の作品は過去${hist.length}本を担当。1本あたりの粗利（中央値）${MK.man(exp)}`; }
                 if (!kind || exp < minProfit) return;
-                works.push({ key: 'w:' + k, kind, name: g.name, who: g.distributor || '—', when: g.releaseDate, whenLabel: `公開 ${String(g.releaseDate).slice(5)}`, days: Math.ceil((t - t0) / DAY), exp, basis, div: divOfDist(g.distributor) });
+                works.push({ key: 'w:' + k, kind, name: g.name, who: g.distributor || '—', when: g.releaseDate, whenLabel: `公開 ${String(g.releaseDate).slice(5)}`, days: Math.ceil((t - t0) / DAY), exp, reg, basis, div: divOfDist(g.distributor) });
             });
             const norm = (v) => String(v || '').normalize('NFKC').replace(/[0-9]+/g, '').replace(/年度|年|月分|月|期|分|[()（）\[\]【】「」『』_\-ー－・\/\s.,、:：#＃]/g, '');
-            const curMK = today.getFullYear() * 12 + today.getMonth();
+            const curMK = today.getFullYear() * 12 + today.getMonth(), fyMK = curMK - ((today.getMonth() - 2 + 12) % 12);
             const series = {};
             past.forEach(p => {
                 const mk = FC.monthKey(p.date); if (mk == null) return;
@@ -4110,12 +4237,20 @@
                 if (recent.length >= 4) {
                     const avg = S(recent.map(m => o.months[m])) / recent.length;
                     const miss = [curMK, curMK + 1].filter(m => !o.months[m]);
-                    if (miss.length && avg * miss.length >= minProfit) rec.push({ key: 'm:' + k, kind: 'monthly', name: String(o.title || '').normalize('NFKC').replace(/[(（\[【]?\s*\d{1,2}\s*月\s*分?\s*[)）\]】]?/g, '').trim() || o.title, who: o.client, when: miss[0], whenLabel: miss.map(ML).join('・') + '分', exp: avg * miss.length, basis: `直近6か月のうち${recent.length}か月で計上。月平均 ${MK.man(avg)}`, div: o.div });
+                    const reg = S(Object.keys(o.months).map(Number).filter(m => m >= fyMK && m < fyMK + 12).map(m => o.months[m]));
+                    if (miss.length && avg * miss.length >= minProfit) rec.push({ key: 'm:' + k, kind: 'monthly', reg, name: String(o.title || '').normalize('NFKC').replace(/[(（\[【]?\s*\d{1,2}\s*月\s*分?\s*[)）\]】]?/g, '').trim() || o.title, who: o.client, when: miss[0], whenLabel: miss.map(ML).join('・') + '分', exp: avg * miss.length, basis: `直近6か月のうち${recent.length}か月で計上。月平均 ${MK.man(avg)}`, div: o.div });
                     return;
                 }
             });
             works.sort((a, b) => b.exp - a.exp); rec.sort((a, b) => b.exp - a.exp);
             return { works, rec };
+        };
+        // 今期中（期末の翌月はじめまで）に公開・計上されるものに絞る
+        MK.oppsFY = (args) => {
+            const R = MK.opps(args), t = new Date(), fy = t.getFullYear() - (t.getMonth() < 2 ? 1 : 0), end = new Date(fy + 1, 3, 1).getTime();
+            const works = R.works.filter(o => Utils.parseDate(o.when).getTime() < end);
+            const all = works.concat(R.rec).sort((a, b) => b.exp - a.exp);
+            return { works, rec: R.rec, all, exp: MK.sum(all.map(o => o.exp)) };
         };
         MK.OPP = { plan: { l: 'DB見込あり', c: '#0EA5E9', cls: 'bg-sky-50 text-sky-700' }, client: { l: '得意先の作品', c: '#6366F1', cls: 'bg-indigo-50 text-indigo-700' }, monthly: { l: '毎月の定期案件', c: '#10B981', cls: 'bg-emerald-50 text-emerald-700' } };
 
@@ -4215,7 +4350,7 @@
         // ③ 注目の作品・案件
         function MkWorksPage({ projectList, lastYearProjectList, historicalData, allWorks, worksMaster, view, setView, baseDays, setBaseDays, onGo }) {
             const [th, setTh] = useState(1000000);
-            const [order, setOrder] = useState('week');
+            const [order, setOrder] = useState('total');
             const [allCards, setAllCards] = useState(false);
             const baseD = MK.baseDate(baseDays), baseT = baseD.getTime(), baseL = MK.md(baseD);
             const W = useMemo(() => {
@@ -4232,75 +4367,40 @@
                 return { fresh, big, freshTop, works, total, risky };
             }, [projectList, worksMaster, baseT, th]);
             const [oppTh, setOppTh] = useState(300000);
-            const [oppTab, setOppTab] = useState('works');
+            const [oppTab, setOppTab] = useState('all');
             const [oppAll, setOppAll] = useState(false);
-            const OP = useMemo(() => MK.opps({ projectList, lastYearProjectList, historicalData, allWorks, worksMaster, minProfit: oppTh }), [projectList, lastYearProjectList, historicalData, allWorks, worksMaster, oppTh]);
-            const oppList = oppTab === 'works' ? OP.works : OP.rec;
+            const OP = useMemo(() => MK.oppsFY({ projectList, lastYearProjectList, historicalData, allWorks, worksMaster, minProfit: oppTh }), [projectList, lastYearProjectList, historicalData, allWorks, worksMaster, oppTh]);
+            const oppList = oppTab === 'all' ? OP.all : oppTab === 'works' ? OP.works : OP.rec;
             const oppShown = oppAll ? oppList : oppList.slice(0, 10);
-            const oppSets = useMemo(() => [{ label: '', data: oppShown.map(o => o.exp), color: oppShown.map(o => MK.OPP[o.kind].c) }], [oppShown]);
+            const oppSets = useMemo(() => [{ label: 'board登録済み', data: oppShown.map(o => o.reg || 0), color: '#cbd5e1' }, { label: '上積み見込', data: oppShown.map(o => o.exp), color: oppShown.map(o => MK.OPP[o.kind].c) }], [oppShown]);
             const ranked = useMemo(() => W.works.filter(w => order === 'week' ? w.week > 0 : true).sort((a, b) => order === 'week' ? b.week - a.week : b.profit - a.profit).slice(0, 10), [W, order]);
             const sets = useMemo(() => [{ label: `${baseL}まで`, data: ranked.map(w => w.profit - w.week), color: '#cbd5e1' }, { label: `${baseL}より後の増加`, data: ranked.map(w => w.week), color: '#f97316' }], [ranked, baseL]);
             const cards = W.big.length ? W.big : W.freshTop;
+            const top = OP.all[0];
             const lines = [
-                W.big.length ? <span>{baseL}より後に、粗利 <b>{MK.man(th)}以上</b> の案件が <b>{W.big.length}件</b> 登録されました（合計 {MK.man(MK.sum(W.big.map(p => p.profit)))}）。</span> : <span>{baseL}より後に、粗利 {MK.man(th)}以上の案件の登録はありません。</span>,
-                W.big[0] && <span>最大は「{MK.workName(W.big[0], worksMaster)}」の {MK.short(W.big[0].title, 24)}（粗利 <b>{MK.man(W.big[0].profit)}</b>）です。</span>,
-                (OP.works.length + OP.rec.length) > 0 && <span>まだ登録されていないが粗利が見込める案件が <b>{OP.works.length + OP.rec.length}件</b>（見込粗利 合計 約{MK.man(MK.sum(OP.works.map(o => o.exp)) + MK.sum(OP.rec.map(o => o.exp)))}）あります。</span>,
-                W.risky.length > 0 && <span className="text-lg text-gray-700">粗利率の確認が必要な案件が {W.risky.length}件あります（粗利マイナス・粗利率10%未満・広告で粗利率40%以上。下の補足を参照）。</span>
+                OP.all.length ? <span>今期の粗利の上積みが見込める作品・案件は <b>{OP.all.length}件</b>、上積み見込は合計 <b>約{MK.man(OP.exp)}</b> です。</span> : <span>今期の粗利の上積みが見込める作品・案件は見つかりませんでした（基準：見込粗利 {MK.man(oppTh)}以上）。</span>,
+                top && <span>最大は「{top.name}」（{top.whenLabel}）で、boardに <b>{MK.man(top.reg || 0)}</b> 登録済み、さらに <b>約{MK.man(top.exp)}</b> の上積みが見込めます。</span>,
+                OP.all.length > 0 && <span className="text-lg text-gray-700">内訳：公開予定の作品 {OP.works.length}件（約{MK.man(MK.sum(OP.works.map(o => o.exp)))}）・毎月の定期案件 {OP.rec.length}件（約{MK.man(MK.sum(OP.rec.map(o => o.exp)))}）</span>,
+                W.risky.length > 0 && <span className="text-lg text-gray-700">粗利率の確認が必要な案件が {W.risky.length}件あります（下の補足を参照）。</span>
             ];
             return (
                 <div className="space-y-6">
-                    <MkHead id="mk_works" view={view} setView={setView} right={<>
-                        <MkBaseSelect baseDays={baseDays} setBaseDays={setBaseDays} />
-                        <label className="flex items-center gap-2 text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">大きな案件の基準
-                            <select value={th} onChange={e => setTh(Number(e.target.value))} className="bg-white border border-gray-300 rounded px-2 py-1 text-sm font-bold text-gray-800">{[500000, 1000000, 3000000, 5000000].map(v => <option key={v} value={v}>粗利 {MK.man(v)}以上</option>)}</select>
-                        </label></>} />
-                    <MkVerdict tone={W.big.length ? 'good' : 'gray'} lines={lines} />
+                    <MkHead id="mk_works" view={view} setView={setView} />
+                    <MkVerdict tone={OP.all.length ? 'good' : 'gray'} lines={lines} />
 
-                    <MkSection title={`${baseL}より後に登録された大きな案件`} lead={W.big.length ? `粗利 ${MK.man(th)}以上の案件を、粗利の大きい順に並べています。` : '基準を超える案件がないため、期間内の上位3件を表示しています。'}>
-                        {cards.length === 0 ? <MkEmpty>期間内に登録された案件はありません</MkEmpty> : view === 'table' ? (
-                            <MkTable head={['作品', '案件名', 'クライアント', '事業部', '請求日', '登録日', '売上', '粗利', '粗利率']} align={['l', 'l', 'l', 'l', 'l', 'l', 'r', 'r', 'r']}
-                                rows={cards.map(p => ({ cells: [<b>{MK.workName(p, worksMaster)}</b>, MK.short(p.title, 22), p.client || '—', MK.divOf(p) === 'その他' ? '事業部なし' : MK.divOf(p), String(p.date || '').substring(0, 10), String(p.regDate || '').substring(0, 10), MK.man(p.sales), <b className="text-orange-600">{MK.man(p.profit)}</b>, MK.pct(p.profit, p.sales)] }))} />
-                        ) : (<>
-                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                                {(allCards ? cards : cards.slice(0, 6)).map((p, i) => (
-                                    <div key={i} className={`rounded-2xl border-2 p-5 ${W.big.length ? 'border-orange-300 bg-orange-50/60' : 'border-gray-200 bg-gray-50'}`}>
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div className="text-lg font-bold text-gray-800 leading-snug">{MK.workName(p, worksMaster)}</div>
-                                            <span className="text-xs font-bold px-2 py-1 rounded text-white shrink-0" style={{ background: MK.DIV_COLOR[MK.divOf(p)] }}>{MK.divOf(p) === 'その他' ? '事業部なし' : MK.divOf(p)}</span>
-                                        </div>
-                                        <div className="text-sm text-gray-600 mt-1">{p.title}</div>
-                                        <div className="text-sm text-gray-500 mt-1">{p.client || '—'}　／　請求 {String(p.date || '').substring(0, 10) || '—'}　／　登録 {String(p.regDate || '').substring(0, 10)}</div>
-                                        <div className="mt-4 flex items-end justify-between">
-                                            <div><div className="text-xs text-gray-500">粗利</div><div className="text-3xl font-extrabold text-orange-600">{MK.man(p.profit)}</div></div>
-                                            <div className="text-right text-sm text-gray-600">売上 {MK.man(p.sales)}<br />粗利率 {MK.pct(p.profit, p.sales)}</div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                            {cards.length > 6 && <div className="mt-4 text-center"><button onClick={() => setAllCards(!allCards)} className="px-5 py-2.5 rounded-xl border border-gray-300 bg-white text-base font-bold text-gray-700 hover:bg-gray-50">{allCards ? '上位6件だけ表示する' : `残り${cards.length - 6}件も表示する`}</button></div>}
-                        </>)}
-                    </MkSection>
-
-                    <MkSection title="作品ごとの粗利（今期）" lead={order === 'week' ? `${baseL}より後に粗利が増えた作品を、増えた額の大きい順に10作品。オレンジが増えた分です。` : '今期の粗利が大きい順に10作品。オレンジが今回増えた分です。'}
-                        right={<ToggleButton options={[{ value: 'week', label: '増えた額の順' }, { value: 'total', label: '今期の合計順' }]} value={order} onChange={setOrder} />}>
-                        {ranked.length === 0 ? <MkEmpty>該当する作品はありません</MkEmpty> : view === 'chart' ? <MkHBars labels={ranked.map(w => w.name)} sets={sets} /> : (
-                            <MkTable head={['順位', '作品', '事業部', '主なクライアント', '今期の粗利', `うち${baseL}より後`, '全社に占める割合', '件数']} align={['l', 'l', 'l', 'l', 'r', 'r', 'r', 'r']}
-                                rows={ranked.map((w, i) => ({ cells: [i + 1, <b>{w.name}</b>, w.div === 'その他' ? '事業部なし' : w.div, w.client, <b>{MK.man(w.profit)}</b>, <span className={w.week > 0 ? 'text-orange-600 font-bold' : 'text-gray-400'}>{w.week ? '+' + MK.man(w.week) : '—'}</span>, MK.pct(w.profit, W.total), w.count + '件'] }))} />
-                        )}
-                    </MkSection>
-
-                    <MkSection title="これから粗利が見込める、まだ登録されていない案件" lead="案件管理DBの公開予定作品（今後6か月）と、毎月の定期案件から、まだ売上シートに登録がないものを出しています。見込粗利は過去の実績からの目安です。"
-                        right={<div className="flex flex-wrap items-center gap-2"><ToggleButton options={[{ value: 'works', label: `公開予定の作品（${OP.works.length}）` }, { value: 'rec', label: `毎月の定期案件（${OP.rec.length}）` }]} value={oppTab} onChange={(v) => { setOppTab(v); setOppAll(false); }} />
+                    <MkSection title="今期の粗利の上積みが見込める作品・案件" lead="今期中（期末の翌月はじめまで）に公開される作品と、毎月の定期案件のうち、boardへの登録がまだ見込より少ないものです。上積み見込は過去の実績などからの目安です。"
+                        right={<div className="flex flex-wrap items-center gap-2"><ToggleButton options={[{ value: 'all', label: `すべて（${OP.all.length}）` }, { value: 'works', label: `公開予定の作品（${OP.works.length}）` }, { value: 'rec', label: `毎月の定期案件（${OP.rec.length}）` }]} value={oppTab} onChange={(v) => { setOppTab(v); setOppAll(false); }} />
                             <select value={oppTh} onChange={e => setOppTh(Number(e.target.value))} className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm font-bold text-gray-700 bg-white">{[100000, 300000, 500000, 1000000].map(v => <option key={v} value={v}>見込粗利 {MK.man(v)}以上</option>)}</select></div>}>
                         {(!allWorks || !allWorks.length) && oppTab === 'works' ? <MkEmpty>案件管理DB（公開作品）が読み込まれていません</MkEmpty> : oppList.length === 0 ? <MkEmpty>該当する案件はありません</MkEmpty> : <>
                             <div className="flex flex-wrap gap-2 mb-3">{Object.keys(MK.OPP).map(k => { const n = oppList.filter(o => o.kind === k).length; return n ? <span key={k} className={`text-sm font-bold px-3 py-1 rounded-full ${MK.OPP[k].cls}`}>{MK.OPP[k].l} {n}件</span> : null; })}</div>
                             {view === 'chart' ? <>
                                 <MkHBars labels={oppShown.map(o => `${MK.short(o.name, 14)}（${o.whenLabel}）`)} sets={oppSets} />
+                                <p className="text-sm text-gray-500 mt-1">グレーがboardに登録済みの粗利、色付きがこれから上積みが見込める粗利です。</p>
                                 <div className="mt-4 space-y-2">{oppShown.map(o => <div key={o.key} className="text-sm bg-gray-50 rounded-xl px-4 py-2.5 flex flex-col md:flex-row md:items-center gap-1 md:gap-4"><span className={`text-xs font-bold px-2 py-0.5 rounded shrink-0 self-start ${MK.OPP[o.kind].cls}`}>{MK.OPP[o.kind].l}</span><b className="text-gray-800 md:w-64 shrink-0 truncate">{o.name}</b><span className="text-gray-500 md:w-44 shrink-0 truncate">{o.who}／{o.div === 'その他' ? '事業部なし' : o.div}</span><span className="text-gray-600">{o.basis}</span></div>)}</div>
                             </> : (
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-base">
-                                        <thead><tr className="bg-gray-100 text-gray-600 text-sm">{['種類', '作品・案件', '配給・クライアント', '担当', '時期', '見込粗利'].map((h, i) => <th key={i} className={`px-4 py-3 font-bold whitespace-nowrap ${i === 5 ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr></thead>
+                                        <thead><tr className="bg-gray-100 text-gray-600 text-sm">{['種類', '作品・案件', '配給・クライアント', '担当', '時期', 'board登録済み', '上積み見込'].map((h, i) => <th key={i} className={`px-4 py-3 font-bold whitespace-nowrap ${i === 5 ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr></thead>
                                         <tbody>{oppShown.map(o => (
                                             <React.Fragment key={o.key}>
                                                 <tr className="border-t border-gray-200">
@@ -4309,9 +4409,10 @@
                                                     <td className="px-4 pt-3 pb-1 text-gray-700">{o.who}</td>
                                                     <td className="px-4 pt-3 pb-1 whitespace-nowrap">{o.div === 'その他' ? '事業部なし' : o.div}</td>
                                                     <td className="px-4 pt-3 pb-1 whitespace-nowrap">{o.whenLabel}{o.days != null && <span className="text-xs text-gray-400 ml-1">{o.days >= 0 ? `あと${o.days}日` : '公開済み'}</span>}</td>
-                                                    <td className="px-4 pt-3 pb-1 text-right font-mono font-bold whitespace-nowrap">{MK.man(o.exp)}</td>
+                                                    <td className="px-4 pt-3 pb-1 text-right font-mono whitespace-nowrap text-gray-600">{MK.man(o.reg || 0)}</td>
+                                                    <td className="px-4 pt-3 pb-1 text-right font-mono font-bold whitespace-nowrap text-orange-600">{MK.manS(o.exp)}</td>
                                                 </tr>
-                                                <tr><td colSpan={6} className="px-4 pb-3 pt-0 text-sm text-gray-500">根拠：{o.basis}</td></tr>
+                                                <tr><td colSpan={7} className="px-4 pb-3 pt-0 text-sm text-gray-500">根拠：{o.basis}</td></tr>
                                             </React.Fragment>
                                         ))}</tbody>
                                     </table>
@@ -4320,6 +4421,14 @@
                             {oppList.length > 10 && <div className="mt-4 text-center"><button onClick={() => setOppAll(!oppAll)} className="px-5 py-2.5 rounded-xl border border-gray-300 bg-white text-base font-bold text-gray-700 hover:bg-gray-50">{oppAll ? '上位10件だけ表示する' : `残り${oppList.length - 10}件も表示する`}</button></div>}
                         </>}
                         <p className="text-sm text-gray-500 mt-3">見つけ方：①案件管理DBに見込額があるのに未登録の作品 ②過去に2本以上担当した配給会社の公開予定作品で、案件がまだ1件もないもの（見込は1本あたり粗利の中央値）③直近6か月のうち4か月以上計上のある案件で、今月・来月分が未登録のもの。②は同じ作品名の重複をまとめ、管理番号か作品名・案件名で登録が見つかった作品は除いています。</p>
+                    </MkSection>
+
+                    <MkSection title="boardへの登録状況（今期・作品ごと）" lead={order === 'week' ? `${baseL}より後に粗利が増えた作品を、増えた額の大きい順に10作品。オレンジが増えた分です。` : '今期の粗利が大きい順に10作品。オレンジが今回増えた分です。'}
+                        right={<ToggleButton options={[{ value: 'week', label: '増えた額の順' }, { value: 'total', label: '今期の合計順' }]} value={order} onChange={setOrder} />}>
+                        {ranked.length === 0 ? <MkEmpty>該当する作品はありません</MkEmpty> : view === 'chart' ? <MkHBars labels={ranked.map(w => w.name)} sets={sets} /> : (
+                            <MkTable head={['順位', '作品', '事業部', '主なクライアント', '今期の粗利', `うち${baseL}より後`, '全社に占める割合', '件数']} align={['l', 'l', 'l', 'l', 'r', 'r', 'r', 'r']}
+                                rows={ranked.map((w, i) => ({ cells: [i + 1, <b>{w.name}</b>, w.div === 'その他' ? '事業部なし' : w.div, w.client, <b>{MK.man(w.profit)}</b>, <span className={w.week > 0 ? 'text-orange-600 font-bold' : 'text-gray-400'}>{w.week ? '+' + MK.man(w.week) : '—'}</span>, MK.pct(w.profit, W.total), w.count + '件'] }))} />
+                        )}
                     </MkSection>
 
                     <MkMore title={`注意が必要な案件（粗利マイナス・粗利率10%未満・広告で粗利率40%以上）${W.risky.length ? ' ' + W.risky.length + '件' : ''}`}>
@@ -4501,9 +4610,14 @@
                 if (c.execPL && closed > 0) over = EXP.build(c.execPL, c.execItems, closed - 1).accounts.filter(a => !a.reserve && a.diffYTD > 0).sort((a, b) => b.diffYTD - a.diffYTD).map(a => a.name);
                 const LE = MK.lyExp(c.execPrev);
                 const r = (v) => v == null ? null : Math.round(v);
+                const xc = curIdx < closed, mx = xc ? E.A[curIdx] : E.B[curIdx], mxl = LE ? LE[curIdx] : null;
+                const yn = Math.min(curIdx, closed), yp = S(A.slice(0, yn)), ypl = S(L.slice(0, yn)), yx = S(E.A.slice(0, yn)), yxl = LE ? S(LE.slice(0, yn)) : null;
+                const fw = MK.group(fresh, c.worksMaster).sort((a, b) => b.profit - a.profit)[0];
                 return {
                     v: 1, week: SNAP.ymd(SNAP.monday(asOf)), asOf: SNAP.ymd(asOf), src: live ? 'live' : 'rebuilt', curIdx,
-                    m: { a: r(A[curIdx]), b: r(B[curIdx]), l: r(L[curIdx]), week: r(S(fresh.filter(p => Utils.getFiscalMonthIndex(p.date) === curIdx).map(p => p.profit))) },
+                    m: { a: r(A[curIdx]), b: r(B[curIdx]), l: r(L[curIdx]), week: r(S(fresh.filter(p => Utils.getFiscalMonthIndex(p.date) === curIdx).map(p => p.profit))), x: r(mx), xc, xl: r(mxl), op: r(A[curIdx] - mx), opl: mxl != null ? r(L[curIdx] - mxl) : null },
+                    c: { p: r(S(A)), week: r(S(fresh.map(p => p.profit))), top: fw ? MK.short(fw.name, 18) : '', topP: fw ? r(fw.profit) : 0 },
+                    y: { n: yn, p: r(yp), pl: r(ypl), x: r(yx), xl: r(yxl), op: r(yp - yx), opl: yxl != null ? r(ypl - yxl) : null },
                     o: { op: r(PL.opLanding), opB: r(PL.opBudget), opProb: PL.opProb, p: r(PL.P.landing), pB: r(PL.P.budgetFY), pProb: PL.P.prob, x: r(PL.X.landing), xB: r(PL.X.budgetFY), lyOP: LE ? r(S(L) - S(LE)) : null },
                     w: { n: big.length, sum: r(S(big.map(p => p.profit))), top: big[0] ? MK.short(MK.workName(big[0], c.worksMaster), 18) : '', topP: big[0] ? r(big[0].profit) : 0 },
                     x: { eA: r(S(E.A.slice(0, closed))), eB: r(S(E.B.slice(0, closed))), eN: closed, over: over.slice(0, 3), overN: over.length }
@@ -4511,8 +4625,11 @@
             },
             tones: (s) => {
                 const eD = s.x.eA - s.x.eB;
+                const up = (a, b) => a == null || b == null ? 'gray' : a >= b ? 'good' : 'bad';
                 return {
-                    m: MK.toneOfRatio(s.m.a, s.m.b),
+                    m: s.m.op != null && s.m.opl != null ? up(s.m.op, s.m.opl) : MK.toneOfRatio(s.m.a, s.m.l),
+                    c: !s.c ? 'gray' : s.c.week > 0 ? 'good' : 'gray',
+                    y: !s.y ? 'gray' : s.y.opl != null ? up(s.y.op, s.y.opl) : up(s.y.p, s.y.pl),
                     o: s.o.opProb != null ? MK.probInfo(s.o.opProb).tone : (s.o.op >= s.o.opB ? 'good' : 'bad'),
                     w: s.w.n ? 'good' : 'gray',
                     x: s.x.eB <= 0 ? 'gray' : eD <= 0 ? 'good' : eD <= s.x.eB * 0.03 ? 'warn' : 'bad'
@@ -4533,7 +4650,7 @@
             return <div className="mt-3 flex items-center gap-2 text-sm bg-gray-50 rounded-lg px-3 py-2"><span className="text-gray-500">{label}</span><span className="text-gray-700">{pv}</span><span className="text-gray-400">→</span><b className={d === 0 ? 'text-gray-600' : ok ? 'text-sky-700' : 'text-red-700'}>{txt}</b></div>;
         }
 
-        function MkHomePage({ reports, snaps, liveSnap, currentPeriod, onGo, onSaveNow, saveInfo, view, setView }) {
+        function MkHomePage({ reports, snaps, liveSnap, opps, currentPeriod, onGo, onSaveNow, saveInfo, view, setView }) {
             const [sel, setSel] = useState(null);
             const weeks = useMemo(() => Object.keys(snaps).sort().reverse(), [snaps]);
             const rows = weeks.slice(0, 26).map(k => snaps[k]);
@@ -4552,22 +4669,25 @@
             const prevKey = (() => { const d = SNAP.parse(S.week); if (!d) return null; d.setDate(d.getDate() - 7); return SNAP.ymd(d); })();
             const P = snaps[prevKey] || null;
             const T = SNAP.tones(S);
-            const lbl = { good: '順調', warn: '注意', bad: '要確認', gray: 'データなし' };
+            const lbl = { good: '順調', warn: '注意', bad: '要確認', gray: '—' };
             const mL = MONTH_LABELS[S.curIdx], sameMonth = P && P.curIdx === S.curIdx;
             const asOfD = SNAP.parse(S.asOf), WD = ['日', '月', '火', '水', '木', '金', '土'];
             const cards = [
-                { id: 'mk_month', tone: T.m, title: `${mL}の粗利`, value: MK.man(S.m.a),
-                  text: <>予算比 <b>{MK.pct(S.m.a, S.m.b)}</b>（{MK.manS(S.m.a - S.m.b)}）・昨対 <b>{MK.pct(S.m.a, S.m.l)}</b><br />この1週間で <b>{MK.manS(S.m.week)}</b></>,
-                  vs: sameMonth ? <MkVsPrev cur={S.m.a} prev={P.m.a} label={`先週時点の${mL}`} /> : <div className="mt-3 text-sm text-gray-400">{P ? `先週は${MONTH_LABELS[P.curIdx]}の数字（${MK.man(P.m.a)}）のため比べられません` : '先週の記録はありません'}</div> },
+                S.m.op != null ? { id: 'mk_month', tone: T.m, title: `${mL}の営業利益${S.m.xc ? '' : '（販管費は予算で計算）'}`, value: MK.man(S.m.op),
+                  text: <>粗利 <b>{MK.man(S.m.a)}</b>（昨対 {MK.pct(S.m.a, S.m.l)}）・販管費 {MK.man(S.m.x)}{S.m.opl != null && <><br />昨期の同じ月 {MK.man(S.m.opl)} に対して <b>{MK.manS(S.m.op - S.m.opl)}</b></>}</>,
+                  vs: sameMonth && P.m.op != null ? <MkVsPrev cur={S.m.op} prev={P.m.op} label={`先週時点の${mL}`} /> : null }
+                  : { id: 'mk_month', tone: T.m, title: `${mL}の粗利`, value: MK.man(S.m.a), text: <>昨対 <b>{MK.pct(S.m.a, S.m.l)}</b>・予算比 {MK.pct(S.m.a, S.m.b)}</> },
+                { id: 'mk_week', tone: T.c, title: 'この1週間の累計粗利の積み上がり', value: S.c ? MK.manS(S.c.week) : MK.manS(S.m.week),
+                  text: S.c ? <>今期の累計粗利 <b>{MK.man(S.c.p)}</b>{S.c.top && <><br />最大：{S.c.top}（{MK.manS(S.c.topP)}）</>}</> : <>この週の記録には累計の数字がありません</>,
+                  vs: S.c && P && P.c ? <MkVsPrev cur={S.c.week} prev={P.c.week} label="先週の積み上がり" /> : null },
+                { id: 'mk_ytd', tone: T.y, title: S.y && S.y.n > 0 ? `累計の営業利益（3月〜${MONTH_LABELS[S.y.n - 1]}）` : '累計の営業利益', value: S.y && S.y.n > 0 ? MK.man(S.y.op) : '—', valueTone: S.y ? undefined : 'gray',
+                  text: S.y && S.y.n > 0 ? <>粗利 <b>{MK.man(S.y.p)}</b>{S.y.pl > 0 && <>（昨期比 <b>{MK.manS(S.y.p - S.y.pl)}</b>）</>}{S.y.opl != null && <><br />昨期の同じ時期 {MK.man(S.y.opl)} に対して <b>{MK.manS(S.y.op - S.y.opl)}</b></>}</> : <>締めた月がまだないか、この週の記録には累計の数字がありません</> },
                 { id: 'mk_outlook', tone: T.o, title: '年間の営業利益（このままのペース）', value: '約' + MK.man(S.o.op),
                   text: <>予算 {MK.man(S.o.opB)} に対して <b>{MK.manS(S.o.op - S.o.opB)}</b>{S.o.opProb != null && <>・達成の確率 <b>{MK.probText(S.o.opProb)}</b></>}{S.o.lyOP != null && <><br />昨年 {MK.man(S.o.lyOP)} に対して <b>{MK.manS(S.o.op - S.o.lyOP)}</b></>}<br />粗利 約{MK.man(S.o.p)}（{MK.manS(S.o.p - S.o.pB)}）・販管費 約{MK.man(S.o.x)}</>,
                   vs: <MkVsPrev cur={S.o.op} prev={P ? P.o.op : null} label="先週の見込" /> },
-                { id: 'mk_works', tone: T.w, title: 'この1週間に登録された大きな案件', value: S.w.n + '件', valueTone: 'gray',
-                  text: S.w.n ? <>粗利100万円以上・合計 <b>{MK.man(S.w.sum)}</b><br />最大：{S.w.top}（{MK.man(S.w.topP)}）</> : <>粗利100万円以上の新しい案件はありません</>,
-                  vs: <MkVsPrev cur={S.w.n} prev={P ? P.w.n : null} unit="count" label="先週" /> },
-                { id: 'mk_exp', tone: T.x, title: S.x.eN > 0 ? `販管費（3月〜${MONTH_LABELS[S.x.eN - 1]}の累計）の予算差` : '販管費', value: MK.manS(S.x.eA - S.x.eB),
-                  text: <>累計 {MK.man(S.x.eA)}／予算 {MK.man(S.x.eB)}<br />{S.x.overN ? <>予算超過：{S.x.over.slice(0, 2).join('・')}{S.x.overN > 2 ? ` ほか${S.x.overN - 2}科目` : ''}</> : '予算を超えている科目はありません'}</>,
-                  vs: P && P.x.eN !== S.x.eN ? <div className="mt-3 text-sm text-gray-500 bg-gray-50 rounded-lg px-3 py-2">先週は{P.x.eN ? MONTH_LABELS[P.x.eN - 1] : '—'}まで締め（予算差 {MK.manS(P.x.eA - P.x.eB)}）。{MONTH_LABELS[S.x.eN - 1]}分が締まりました</div> : <MkVsPrev cur={S.x.eA - S.x.eB} prev={P ? P.x.eA - P.x.eB : null} unit="manS" lowGood label="先週の予算差" /> }
+                { id: 'mk_works', tone: opps && opps.all.length ? 'good' : 'gray', title: '今期の粗利の上積みが見込める作品・案件', value: opps ? opps.all.length + '件' : '—', valueTone: 'gray',
+                  text: opps && opps.all.length ? <>上積み見込 合計 <b>約{MK.man(opps.exp)}</b><br />最大：{MK.short(opps.all[0].name, 18)}（board登録済み {MK.man(opps.all[0].reg || 0)}・上積み 約{MK.man(opps.all[0].exp)}）</> : <>見込粗利30万円以上の候補はありません</>,
+                  vs: !isLive ? <div className="mt-3 text-sm text-gray-400">最新の数字です（過去の週の記録はありません）</div> : null }
             ];
             return (
                 <div className="space-y-6">
@@ -4625,7 +4745,7 @@
                                             <td className="px-4 py-3"><span className={`text-xs px-2 py-0.5 rounded ${s.src === 'rebuilt' ? 'bg-gray-100 text-gray-500' : s.src === 'live' ? 'bg-sky-100 text-sky-700' : 'bg-emerald-50 text-emerald-700'}`}>{s.src === 'rebuilt' ? '再現' : s.src === 'live' ? '最新' : '記録'}</span></td>
                                             <td className="px-4 py-3 text-right font-mono">{MONTH_LABELS[s.curIdx]} {MK.man(s.m.a)}</td>
                                             <td className="px-4 py-3 text-right font-mono">{MK.pct(s.m.a, s.m.b)}</td>
-                                            <td className="px-4 py-3 text-right font-mono">{MK.manS(s.m.week)}</td>
+                                            <td className="px-4 py-3 text-right font-mono">{MK.manS(s.c ? s.c.week : s.m.week)}</td>
                                             <td className="px-4 py-3 text-right font-mono">{MK.man(s.o.p)}</td>
                                             <td className={`px-4 py-3 text-right font-mono ${s.o.op >= s.o.opB ? 'text-sky-700' : 'text-red-700'}`}>{MK.man(s.o.op)}</td>
                                             <td className="px-4 py-3 text-right font-mono">{MK.probText(s.o.opProb)}</td>
@@ -4660,16 +4780,16 @@
             );
         }
 
-        const navItems = [{ id: 'division', label: '事業部', icon: 'Layout' }, { id: 'expenses', label: '販管費（詳細）', icon: 'CreditCard' }, { id: 'projects', label: '案件リスト', icon: 'Briefcase' }, { id: 'weekly', label: '週次', icon: 'Calendar' }, { id: 'forecast', label: '見込', icon: 'TrendingUp' }, { id: 'works', label: '作品', icon: 'Film' }, { id: 'clients', label: '顧客', icon: 'Users' }, { id: 'jobs', label: '職種', icon: 'BarChart' }, { id: 'dashboard', label: '全社（一覧）', icon: 'Dashboard' }, { id: 'history', label: '過去実績', icon: 'History' }, { id: 'report', label: '出力', icon: 'FileText' }];
-        const MK_RELATED = { mk_month: ['division', 'projects', 'weekly'], mk_outlook: ['forecast', 'division', 'history'], mk_works: ['works', 'projects', 'clients'], mk_exp: ['expenses', 'division'] };
+        const navItems = [{ id: 'mk_exp', label: '販管費の内訳', icon: 'CreditCard' }, { id: 'division', label: '事業部', icon: 'Layout' }, { id: 'expenses', label: '販管費（詳細）', icon: 'CreditCard' }, { id: 'projects', label: '案件リスト', icon: 'Briefcase' }, { id: 'weekly', label: '週次', icon: 'Calendar' }, { id: 'forecast', label: '見込', icon: 'TrendingUp' }, { id: 'works', label: '作品', icon: 'Film' }, { id: 'clients', label: '顧客', icon: 'Users' }, { id: 'jobs', label: '職種', icon: 'BarChart' }, { id: 'dashboard', label: '全社（一覧）', icon: 'Dashboard' }, { id: 'history', label: '過去実績', icon: 'History' }, { id: 'report', label: '出力', icon: 'FileText' }];
+        const MK_RELATED = { mk_month: ['division', 'clients', 'mk_exp'], mk_week: ['weekly', 'projects', 'works'], mk_ytd: ['division', 'history', 'mk_exp'], mk_outlook: ['forecast', 'division', 'history'], mk_works: ['forecast', 'works', 'projects'], mk_exp: ['expenses', 'division'] };
         const NAV_GROUPS = [
-            { label: '毎週見る', main: true, items: ['home', 'mk_month', 'mk_outlook', 'mk_works', 'mk_exp'] },
+            { label: '毎週見る', main: true, items: ['home', 'mk_month', 'mk_week', 'mk_ytd', 'mk_outlook', 'mk_works'] },
             { label: '部門・取引先', items: ['division', 'clients', 'works', 'jobs'] },
             { label: '案件・見込', items: ['projects', 'weekly', 'forecast'] },
-            { label: 'コスト', items: ['expenses'] },
+            { label: 'コスト', items: ['mk_exp', 'expenses'] },
             { label: '一覧・記録', items: ['dashboard', 'history', 'report'] }
         ];
-        const NAV_DESC = { division: '第1〜第3事業部ごとの売上・粗利・販管費・営業利益', clients: 'クライアント別の売上・粗利と昨年比', works: '作品別の実績と公開作品スケジュール', jobs: '職種別の売上・粗利の構成', projects: 'すべての案件の一覧（検索・並べ替え）', weekly: '金〜木の週ごとに登録された案件と推移', forecast: '作品ごとの積み上げによる着地見込', expenses: '販管費の全科目・全項目と昨年比', dashboard: '全社の予実をまとめて一覧（従来の画面）', history: '過去の期との比較', report: '役員会議用の報告書を作る' };
+        const NAV_DESC = { mk_exp: '販管費の月ごとの推移と、予算を超えている科目', division: '第1〜第3事業部ごとの売上・粗利・販管費・営業利益', clients: 'クライアント別の売上・粗利と昨年比', works: '作品別の実績と公開作品スケジュール', jobs: '職種別の売上・粗利の構成', projects: 'すべての案件の一覧（検索・並べ替え）', weekly: '金〜木の週ごとに登録された案件と推移', forecast: '作品ごとの積み上げによる着地見込', expenses: '販管費の全科目・全項目と昨年比', dashboard: '全社の予実をまとめて一覧（従来の画面）', history: '過去の期との比較', report: '役員会議用の報告書を作る' };
 
         const MONTH_LABELS = ['3月','4月','5月','6月','7月','8月','9月','10月','11月','12月','1月','2月'];
 
@@ -5699,7 +5819,7 @@
         };
 
         const CHAT = {
-            TAB_LABELS: { home: '今週のまとめ', mk_month: '①今月の粗利', mk_outlook: '②年間の見通し', mk_works: '③注目の作品・案件', mk_exp: '④販管費', dashboard: '全社', weekly: '週次', forecast: '見込', division: '事業部', clients: '顧客', works: '作品', jobs: '職種', expenses: '販管費', projects: '案件管理', history: '過去実績', report: '出力' },
+            TAB_LABELS: { home: '今週のまとめ', mk_month: '①当月の損益', mk_week: '②先週からの積み上がり', mk_ytd: '③累計の実績', mk_outlook: '④今期の着地見込', mk_works: '⑤上積みが見込める作品・案件', mk_exp: '販管費の内訳', dashboard: '全社', weekly: '週次', forecast: '見込', division: '事業部', clients: '顧客', works: '作品', jobs: '職種', expenses: '販管費', projects: '案件管理', history: '過去実績', report: '出力' },
             SUGGESTIONS: {
                 dashboard: ['今期の粗利は予算に対してどう？遅れている月と原因は？', '前年と比べて伸びている顧客・落ちている顧客は？'],
                 division: ['事業部ごとの予算達成率と、足を引っ張っている案件は？', '第2事業部の粗利率が前年と比べてどう変わったか教えて'],
@@ -6252,6 +6372,7 @@
             const calculateRankedClients = useCallback((list) => { const agg = {}; (list||[]).forEach(p => { const k = p.client || '不明'; if(!agg[k]) agg[k] = { sales: 0, profit: 0 }; agg[k].sales += p.sales; agg[k].profit += p.profit; }); return Object.entries(agg).map(([name, d]) => ({ name, ...d, margin: d.sales > 0 ? (d.profit / d.sales * 100) : 0 })).sort((a,b) => b.profit - a.profit).slice(0, 10); }, []);
 
 
+            const mkOpps = useMemo(() => activeTab === 'home' && (projectList || []).length ? MK.oppsFY({ projectList, lastYearProjectList, historicalData, allWorks, worksMaster, minProfit: 300000 }) : null, [activeTab, projectList, lastYearProjectList, historicalData, allWorks, worksMaster]);
             const mkBigCount = useMemo(() => { const t = MK.baseDate(mkBaseDays).getTime(); return (projectList || []).filter(p => MK.isFresh(p, t) && (p.profit || 0) >= 1000000).length; }, [projectList, mkBaseDays]);
             const snapCtx = { monthlyData, projectList, worksMaster, execPL, execItems, execPrev, currentPeriod };
             const snapReady = execDone && !isLoading && (projectList || []).length > 0 && MK.sum(monthlyData.budgetProfit) > 0;
@@ -6308,7 +6429,7 @@
                                                     <button key={id} onClick={() => { goTab(id); setNavOpen(false); }} className={`w-full flex items-center gap-2.5 rounded-lg text-left transition-colors ${g.main ? 'px-3 py-2.5 text-base font-bold' : 'px-3 py-2 text-sm'} ${on ? 'bg-[#00ADE7] text-white' : g.main ? 'text-gray-800 hover:bg-sky-50' : 'text-gray-600 hover:bg-gray-100'}`}>
                                                         {id === 'home' ? <Icon name="Dashboard" size={18} /> : pg ? <span className={`w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0 ${on ? 'bg-white text-[#0093C4]' : 'bg-sky-100 text-[#0093C4]'}`}>{pg.n}</span> : <Icon name={n.icon} size={16} />}
                                                         <span className="flex-1">{label(id)}</span>
-                                                        {id === 'mk_works' && mkBigCount > 0 && <span className={`min-w-[22px] h-[22px] px-1.5 rounded-full text-xs flex items-center justify-center ${on ? 'bg-white text-orange-600' : 'bg-orange-500 text-white'}`}>{mkBigCount}</span>}
+                                                        {id === 'mk_week' && mkBigCount > 0 && <span className={`min-w-[22px] h-[22px] px-1.5 rounded-full text-xs flex items-center justify-center ${on ? 'bg-white text-orange-600' : 'bg-orange-500 text-white'}`}>{mkBigCount}</span>}
                                                     </button>
                                                 );
                                             })}
@@ -6366,8 +6487,10 @@
                              </div>
                          )}
                          <ErrorBoundary resetKey={activeTab}>
-                             {activeTab === 'home' && <MkHomePage reports={reports} snaps={allSnaps} liveSnap={liveSnap} currentPeriod={currentPeriod} onGo={goTab} onSaveNow={() => saveSnap(true)} saveInfo={snapMsg} view={mkView} setView={setMkView} />}
-                             {activeTab === 'mk_month' && <MkMonthPage reports={reports} reportStatus={reportStatus} monthlyData={monthlyData} projectList={projectList} lastYearProjectList={lastYearProjectList} divisionMonthlyData={divisionMonthlyData} worksMaster={worksMaster} currentPeriod={currentPeriod} view={mkView} setView={setMkView} baseDays={mkBaseDays} setBaseDays={setMkBaseDays} onGo={goTab} />}
+                             {activeTab === 'home' && <MkHomePage reports={reports} snaps={allSnaps} liveSnap={liveSnap} opps={mkOpps} currentPeriod={currentPeriod} onGo={goTab} onSaveNow={() => saveSnap(true)} saveInfo={snapMsg} view={mkView} setView={setMkView} />}
+                             {activeTab === 'mk_month' && <MkMonthPage reports={reports} reportStatus={reportStatus} execPL={execPL} execItems={execItems} execPrev={execPrev} monthlyData={monthlyData} projectList={projectList} lastYearProjectList={lastYearProjectList} divisionMonthlyData={divisionMonthlyData} worksMaster={worksMaster} currentPeriod={currentPeriod} view={mkView} setView={setMkView} baseDays={mkBaseDays} setBaseDays={setMkBaseDays} onGo={goTab} />}
+                             {activeTab === 'mk_week' && <MkWeekPage projectList={projectList} monthlyData={monthlyData} worksMaster={worksMaster} snaps={allSnaps} currentPeriod={currentPeriod} view={mkView} setView={setMkView} baseDays={mkBaseDays} setBaseDays={setMkBaseDays} onGo={goTab} />}
+                             {activeTab === 'mk_ytd' && <MkOutlookPage part="ytd" monthlyData={monthlyData} divisionMonthlyData={divisionMonthlyData} execPL={execPL} execItems={execItems} execPrev={execPrev} currentPeriod={currentPeriod} view={mkView} setView={setMkView} onGo={goTab} />}
                              {activeTab === 'mk_outlook' && <MkOutlookPage monthlyData={monthlyData} divisionMonthlyData={divisionMonthlyData} execPL={execPL} execItems={execItems} execPrev={execPrev} currentPeriod={currentPeriod} view={mkView} setView={setMkView} onGo={goTab} />}
                              {activeTab === 'mk_works' && <MkWorksPage projectList={projectList} lastYearProjectList={lastYearProjectList} historicalData={historicalData} allWorks={allWorks} worksMaster={worksMaster} view={mkView} setView={setMkView} baseDays={mkBaseDays} setBaseDays={setMkBaseDays} onGo={goTab} />}
                              {activeTab === 'mk_exp' && <MkExpensePage execPL={execPL} execItems={execItems} execPrev={execPrev} monthlyData={monthlyData} view={mkView} setView={setMkView} onGo={goTab} onOpenDetail={() => goTab('expenses')} onOpenSettings={() => setShowSettings(true)} />}
