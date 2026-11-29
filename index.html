@@ -3473,7 +3473,7 @@
         const MK = {
             PAGES: [
                 { id: 'mk_month', n: 1, label: '当月の損益', q: '当月の粗利・販管費・営業利益は、昨期の同じ月と比べてどうか' },
-                { id: 'mk_week', n: 2, label: '先週からの積み上がり', q: '先週から累計の粗利がいくら積み上がったか。どの作品・案件が効いたか' },
+                { id: 'mk_week', n: 2, label: '先週からの積み上がり', nav: '積み上がり', q: '先週から累計の粗利がいくら積み上がったか。どの作品・案件が効いたか' },
                 { id: 'mk_ytd', n: 3, label: '累計の実績', q: '期首からいままでの粗利・営業利益は、昨期の同じ時期と比べてどうか' },
                 { id: 'mk_outlook', n: 4, label: '今期の着地見込', q: 'このままのペースで、粗利・販管費・営業利益は今期いくらに着地するか' },
                 { id: 'mk_works', n: 5, label: '上積みが見込める作品・案件', q: '今期の粗利を上積みしてくれそうな作品・案件はどれか。boardにいくら登録済みか' },
@@ -6406,7 +6406,7 @@
             return (
                 <div className="min-h-screen bg-[#F4F6F8] flex font-sans text-gray-800" onDragOver={(e)=>{e.preventDefault();setIsDragging(true);}} onDragLeave={(e)=>{if(e.currentTarget===e.target)setIsDragging(false);}} onDrop={handleDrop}>
                     {(() => {
-                        const label = (id) => id === 'home' ? '今週のまとめ' : (MK.PAGES.find(p => p.id === id) || navItems.find(n => n.id === id) || {}).label;
+                        const label = (id) => { const o = MK.PAGES.find(p => p.id === id) || navItems.find(n => n.id === id) || {}; return o.nav || o.label; };
                         const side = (
                             <div className="flex flex-col h-full">
                                 <div className="px-5 pt-5 pb-4 border-b border-gray-100">
