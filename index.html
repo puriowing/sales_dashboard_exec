@@ -3622,7 +3622,7 @@
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-20">
                     <div className="flex flex-wrap items-center gap-2"><span className="text-sm text-gray-500">関連するページ：</span>{rel.map(n => <button key={n.id} onClick={() => onGo(n.id)} className="flex items-center gap-1 px-3 py-2 rounded-lg bg-white border border-gray-300 text-sm font-bold text-gray-700 hover:bg-blue-50"><Icon name={n.icon} size={14} />{n.label}</button>)}</div>
                     {next ? <button onClick={() => onGo(next.id)} className="px-6 py-3 rounded-xl bg-[#00ADE7] text-white text-base font-bold shadow hover:bg-[#0093C4]">次へ：{next.n}. {next.label} ▶</button>
-                        : <button onClick={() => onGo('home')} className="px-6 py-3 rounded-xl bg-white border border-gray-300 text-gray-600 text-base font-bold hover:bg-gray-50">今週のまとめに戻る</button>}
+                        : <button onClick={() => onGo('mk_month')} className="px-6 py-3 rounded-xl bg-white border border-gray-300 text-gray-600 text-base font-bold hover:bg-gray-50">1. {MK.PAGES[0].label}に戻る</button>}
                 </div>
             );
         }
@@ -4778,7 +4778,7 @@
         const navItems = [{ id: 'mk_exp', label: '販管費の内訳', icon: 'CreditCard' }, { id: 'division', label: '事業部', icon: 'Layout' }, { id: 'expenses', label: '販管費（詳細）', icon: 'CreditCard' }, { id: 'projects', label: '案件リスト', icon: 'Briefcase' }, { id: 'weekly', label: '週次', icon: 'Calendar' }, { id: 'forecast', label: '見込', icon: 'TrendingUp' }, { id: 'works', label: '作品', icon: 'Film' }, { id: 'clients', label: '顧客', icon: 'Users' }, { id: 'jobs', label: '職種', icon: 'BarChart' }, { id: 'dashboard', label: '全社（一覧）', icon: 'Dashboard' }, { id: 'history', label: '過去実績', icon: 'History' }, { id: 'report', label: '出力', icon: 'FileText' }];
         const MK_RELATED = { mk_month: ['division', 'clients', 'mk_exp'], mk_week: ['weekly', 'projects', 'works'], mk_ytd: ['division', 'history', 'mk_exp'], mk_outlook: ['forecast', 'division', 'history'], mk_works: ['forecast', 'works', 'projects'], mk_exp: ['expenses', 'division'] };
         const NAV_GROUPS = [
-            { label: '毎週見る', main: true, items: ['home', 'mk_month', 'mk_week', 'mk_ytd', 'mk_outlook', 'mk_works'] },
+            { label: '毎週見る', main: true, items: ['mk_month', 'mk_week', 'mk_ytd', 'mk_outlook', 'mk_works'] },
             { label: '部門・取引先', items: ['division', 'clients', 'works', 'jobs'] },
             { label: '案件・見込', items: ['projects', 'weekly', 'forecast'] },
             { label: 'コスト', items: ['mk_exp', 'expenses'] },
@@ -5984,7 +5984,7 @@
         }
 
         function App() {
-            const [activeTab, setActiveTab] = useState('home');
+            const [activeTab, setActiveTab] = useState('mk_month');
             const [mkView, setMkViewState] = useState(() => { try { return localStorage.getItem('gaie_mk_view') || 'chart'; } catch (e) { return 'chart'; } });
             const setMkView = (v) => { setMkViewState(v); try { localStorage.setItem('gaie_mk_view', v); } catch (e) {} };
             const [mkBaseDays, setMkBaseDays] = useState(7);
@@ -6367,7 +6367,6 @@
             const calculateRankedClients = useCallback((list) => { const agg = {}; (list||[]).forEach(p => { const k = p.client || '不明'; if(!agg[k]) agg[k] = { sales: 0, profit: 0 }; agg[k].sales += p.sales; agg[k].profit += p.profit; }); return Object.entries(agg).map(([name, d]) => ({ name, ...d, margin: d.sales > 0 ? (d.profit / d.sales * 100) : 0 })).sort((a,b) => b.profit - a.profit).slice(0, 10); }, []);
 
 
-            const mkOpps = useMemo(() => activeTab === 'home' && (projectList || []).length ? MK.oppsFY({ projectList, lastYearProjectList, historicalData, allWorks, worksMaster, minProfit: 300000 }) : null, [activeTab, projectList, lastYearProjectList, historicalData, allWorks, worksMaster]);
             const mkBigCount = useMemo(() => { const t = MK.baseDate(mkBaseDays).getTime(); return (projectList || []).filter(p => MK.isFresh(p, t) && (p.profit || 0) >= 1000000).length; }, [projectList, mkBaseDays]);
             const snapCtx = { monthlyData, projectList, worksMaster, execPL, execItems, execPrev, currentPeriod };
             const snapReady = execDone && !isLoading && (projectList || []).length > 0 && MK.sum(monthlyData.budgetProfit) > 0;
@@ -6482,7 +6481,6 @@
                              </div>
                          )}
                          <ErrorBoundary resetKey={activeTab}>
-                             {activeTab === 'home' && <MkHomePage reports={reports} snaps={allSnaps} liveSnap={liveSnap} opps={mkOpps} currentPeriod={currentPeriod} onGo={goTab} onSaveNow={() => saveSnap(true)} saveInfo={snapMsg} view={mkView} setView={setMkView} />}
                              {activeTab === 'mk_month' && <MkMonthPage reports={reports} reportStatus={reportStatus} execPL={execPL} execItems={execItems} execPrev={execPrev} monthlyData={monthlyData} projectList={projectList} lastYearProjectList={lastYearProjectList} divisionMonthlyData={divisionMonthlyData} worksMaster={worksMaster} currentPeriod={currentPeriod} view={mkView} setView={setMkView} baseDays={mkBaseDays} setBaseDays={setMkBaseDays} onGo={goTab} />}
                              {activeTab === 'mk_week' && <MkWeekPage projectList={projectList} monthlyData={monthlyData} worksMaster={worksMaster} snaps={allSnaps} currentPeriod={currentPeriod} view={mkView} setView={setMkView} baseDays={mkBaseDays} setBaseDays={setMkBaseDays} onGo={goTab} />}
                              {activeTab === 'mk_ytd' && <MkOutlookPage part="ytd" monthlyData={monthlyData} divisionMonthlyData={divisionMonthlyData} execPL={execPL} execItems={execItems} execPrev={execPrev} currentPeriod={currentPeriod} view={mkView} setView={setMkView} onGo={goTab} />}
